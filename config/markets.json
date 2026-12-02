@@ -1,0 +1,14 @@
+{
+  "comment": "Market units shown in the sign-in picker and ranked on the MU leaderboard. Add an entry here and it appears everywhere with no code change. 'id' is stored against each player and must never be reused for a different MU.",
+  "minActivePlayersForRanking": 1,
+  "markets": [
+    { "id": "anz",      "name": "ANZ",             "region": "Asia Pacific", "active": true },
+    { "id": "sea",      "name": "SEA",             "region": "Asia Pacific", "active": true },
+    { "id": "sea-sg",   "name": "SEA — Singapore", "region": "Asia Pacific", "active": false },
+    { "id": "sea-my",   "name": "SEA — Malaysia",  "region": "Asia Pacific", "active": false },
+    { "id": "sea-th",   "name": "SEA — Thailand",  "region": "Asia Pacific", "active": false },
+    { "id": "sea-ph",   "name": "SEA — Philippines", "region": "Asia Pacific", "active": false },
+    { "id": "sea-id",   "name": "SEA — Indonesia", "region": "Asia Pacific", "active": false },
+    { "id": "sea-vn",   "name": "SEA — Vietnam",   "region": "Asia Pacific", "active": false }
+  ]
+}

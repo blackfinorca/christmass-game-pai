@@ -1,0 +1,329 @@
+@import 'tailwindcss';
+
+/*
+ * Deep Tier — Accenture brand tokens (Branding Guidelines July 2025 v4).
+ *
+ * The whole app is dark mode. The brand forbids mixing light and dark in one
+ * layout, and a descent into deep water is not a light-mode subject.
+ *
+ * Purple is the single strong accent. The underwater scene is an illustration
+ * layer with its own depth palette — desaturated blue-greens so that purple
+ * stays the only chroma that draws the eye.
+ */
+
+@theme {
+  /* Purple spectrum */
+  --color-acc-purple: #a100ff;
+  --color-acc-purple-light: #c2a3ff;
+  --color-acc-purple-xlight: #e6dcff;
+  --color-acc-purple-dark: #7500c0;
+  --color-acc-purple-xdark: #460073;
+
+  /* Neutrals */
+  --color-acc-black: #000000;
+  --color-acc-white: #ffffff;
+  --color-acc-gray: #818180;
+  --color-acc-gray-mid: #cfcfcf;
+  --color-acc-gray-light: #f1f1ef;
+
+  /* Dark-mode surfaces derived from true black */
+  --color-surface: #0a0a0a;
+  --color-surface-raised: #141414;
+  --color-line: #272727;
+  --color-line-strong: #3a3a3a;
+
+  /* Dark-mode status tokens */
+  --color-ok: #34d399;
+  --color-ok-bg: #065f46;
+  --color-bad: #f87171;
+  --color-bad-bg: #991b1b;
+  --color-warn: #fbbf24;
+
+  --font-sans: var(--font-jakarta), 'Graphik', 'Gill Sans MT', 'Century Gothic', sans-serif;
+  --font-mono: var(--font-mono-face), 'JetBrains Mono', 'Courier New', monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #000000;
+  color: #ffffff;
+  /* Brand rule: left-align text, always. */
+  text-align: left;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 16px; /* body text never below 16px */
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+/* Sentence case everywhere. No all-caps, no title case. */
+h1,
+h2,
+h3,
+h4 {
+  text-transform: none;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+/* Square, not circles. No rounded graphic elements anywhere. */
+* {
+  border-radius: 0;
+}
+
+::selection {
+  background: var(--color-acc-purple);
+  color: #ffffff;
+}
+
+/* Focus is visible and square. Keyboard play has to be first class. */
+:focus-visible {
+  outline: 2px solid var(--color-acc-purple-light);
+  outline-offset: 2px;
+}
+
+input,
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* ── Eyebrow label ─────────────────────────────────────────────────────────── */
+.eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--color-acc-gray);
+  font-weight: 500;
+}
+
+/* ── The one accent edge used on panels ────────────────────────────────────── */
+.accent-edge {
+  border-left: 3px solid var(--color-acc-purple);
+}
+
+/* ── Motion: one orchestrated entrance, not scattered micro-animations ─────── */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawLine {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.reveal {
+  animation: fadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.reveal-1 { animation-delay: 60ms; }
+.reveal-2 { animation-delay: 120ms; }
+.reveal-3 { animation-delay: 180ms; }
+.reveal-4 { animation-delay: 240ms; }
+.reveal-5 { animation-delay: 300ms; }
+.reveal-6 { animation-delay: 360ms; }
+
+.accent-line {
+  transform-origin: left;
+  animation: drawLine 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+}
+
+/* ── Timer bar ─────────────────────────────────────────────────────────────── */
+.timer-track {
+  height: 3px;
+  background: var(--color-line);
+}
+.timer-fill {
+  height: 100%;
+  background: var(--color-acc-purple);
+  transform-origin: left;
+  transition: background-color 0.2s linear;
+}
+.timer-fill[data-low='true'] {
+  background: var(--color-warn);
+}
+
+/* ── Option buttons ────────────────────────────────────────────────────────── */
+.option {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.875rem 1rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-line-strong);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+.option:hover:not(:disabled) {
+  border-left-color: var(--color-acc-purple);
+  background: #1b1b1b;
+  transform: translateX(2px);
+}
+.option:disabled {
+  cursor: default;
+}
+.option[data-state='correct'] {
+  border-color: var(--color-ok);
+  border-left-color: var(--color-ok);
+  background: color-mix(in srgb, var(--color-ok-bg) 45%, #0a0a0a);
+}
+.option[data-state='wrong'] {
+  border-color: var(--color-bad);
+  border-left-color: var(--color-bad);
+  background: color-mix(in srgb, var(--color-bad-bg) 40%, #0a0a0a);
+}
+.option[data-state='dim'] {
+  opacity: 0.42;
+}
+
+.option-key {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-acc-gray);
+  border: 1px solid var(--color-line-strong);
+}
+
+/* ── Primary action ────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--color-acc-purple);
+  color: #ffffff;
+  font-weight: 600;
+  border: 1px solid var(--color-acc-purple);
+  transition:
+    background-color 0.16s ease,
+    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  background: var(--color-acc-purple-dark);
+  transform: translateY(-1px);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn-ghost {
+  background: transparent;
+  color: #ffffff;
+  border-color: var(--color-line-strong);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  border-color: var(--color-acc-purple);
+}
+
+/* ── Text input ────────────────────────────────────────────────────────────── */
+.field {
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-line-strong);
+  font-size: 1rem;
+}
+.field:focus {
+  border-left-color: var(--color-acc-purple);
+}
+.field::placeholder {
+  color: #5c5c5c;
+}
+
+/* ── Rarity: a sequential purple scale, brighter means rarer ───────────────── */
+.rarity {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.rarity[data-r='common'] { color: var(--color-acc-gray); }
+.rarity[data-r='uncommon'] { color: var(--color-acc-purple-light); }
+.rarity[data-r='rare'] { color: var(--color-acc-purple); }
+.rarity[data-r='gem'] {
+  color: var(--color-acc-purple-xlight);
+  background: var(--color-acc-purple-dark);
+  border-color: var(--color-acc-purple-xlight);
+}
+
+/* ── Tables ────────────────────────────────────────────────────────────────── */
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.lb-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-acc-gray);
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-line-strong);
+  white-space: nowrap;
+}
+.lb-table td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--color-line);
+}
+.lb-table tbody tr:nth-child(odd) {
+  background: #0d0d0d;
+}
+.lb-table tbody tr[data-me='true'] {
+  background: color-mix(in srgb, var(--color-acc-purple-xdark) 40%, #0a0a0a);
+}
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Reduced motion: calm everything, but never hide the information ───────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

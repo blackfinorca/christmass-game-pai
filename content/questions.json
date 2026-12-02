@@ -1,0 +1,302 @@
+{
+  "_comment": "Deep Tier question bank. Adding a week needs NO code change: append 7 objects with a new 'week' number (5 of type 'mc', 2 of type 'deep'), add a title in weekTitles, and redeploy. See README > Adding a new week. Correct answers in this file are NEVER sent to the browser before a question is submitted.",
+  "version": 1,
+  "seasonStartSgt": "2026-11-23",
+  "weekTitles": {
+    "1": "Planning, flow and the digital network",
+    "2": "Factories, materials and physical AI"
+  },
+  "questions": [
+    {
+      "week": 1,
+      "id": "w1-q1",
+      "type": "mc",
+      "category": "technology",
+      "difficulty": "easy",
+      "question": "What does a digital twin of a supply network let a planner do that a report cannot?",
+      "options": [
+        "Replace the ERP system of record",
+        "Simulate how the network reacts before changing it",
+        "Encrypt supplier contracts end to end",
+        "Remove the need for demand forecasting"
+      ],
+      "answerIndex": 1,
+      "explanation": "A digital twin is a live, data-fed model of the real network, so disruptions and design changes can be tested in simulation before anyone commits to them.",
+      "source": "https://www.gartner.com/en/information-technology/glossary/digital-twin"
+    },
+    {
+      "week": 1,
+      "id": "w1-q2",
+      "type": "mc",
+      "category": "industry",
+      "difficulty": "easy",
+      "question": "In sales and operations planning, what is the main purpose of the consensus demand plan?",
+      "options": [
+        "To lock the production schedule for the next shift",
+        "To set transfer prices between legal entities",
+        "To agree one demand number that commercial, supply and finance all run on",
+        "To calculate landed cost per shipment"
+      ],
+      "answerIndex": 2,
+      "explanation": "S&OP exists to end the argument about whose number is right. One agreed demand plan drives the supply plan and the financial plan, so the business commits to a single view.",
+      "source": "https://www.ascm.org/corporate-solutions/standards-tools/scor/"
+    },
+    {
+      "week": 1,
+      "id": "w1-q3",
+      "type": "mc",
+      "category": "industry",
+      "difficulty": "medium",
+      "question": "A container ship's capacity is quoted in TEU. What is a TEU?",
+      "options": [
+        "A twenty-foot equivalent unit of container space",
+        "A tonne of equivalent usable cargo",
+        "A transit efficiency unit set by the IMO",
+        "A terminal entry undertaking filed with customs"
+      ],
+      "answerIndex": 0,
+      "explanation": "One TEU is the space taken by a standard twenty-foot container. A forty-foot box counts as two TEU, which is why capacity and port throughput are both quoted this way.",
+      "source": "https://unctad.org/topic/transport-and-trade-logistics/review-of-maritime-transport"
+    },
+    {
+      "week": 1,
+      "id": "w1-q4",
+      "type": "mc",
+      "category": "technology",
+      "difficulty": "medium",
+      "question": "In inventory planning, what is safety stock there to absorb?",
+      "options": [
+        "The cost of holding inventory on the balance sheet",
+        "Variability in demand and in supply lead time",
+        "The difference between gross and net requirements",
+        "Scheduled maintenance downtime at the plant"
+      ],
+      "answerIndex": 1,
+      "explanation": "Safety stock buys a target service level against the two things you cannot predict exactly: how much customers order, and how long replenishment actually takes.",
+      "source": "https://www.ascm.org/corporate-solutions/standards-tools/scor/"
+    },
+    {
+      "week": 1,
+      "id": "w1-q5",
+      "type": "mc",
+      "category": "accenture offering",
+      "difficulty": "medium",
+      "question": "Accenture describes a \"cognitive supply chain\" as one that does what?",
+      "options": [
+        "Runs entirely without human planners",
+        "Replaces the planning system with a single large language model",
+        "Senses, decides and acts on data across the network rather than reacting after the fact",
+        "Moves all supply chain data into a single on-premise warehouse"
+      ],
+      "answerIndex": 2,
+      "explanation": "The idea is a supply chain that senses signals across the network, reasons about them and acts, with people setting the intent and handling exceptions rather than assembling the data.",
+      "source": "https://www.accenture.com/us-en/services/supply-chain-operations-index"
+    },
+    {
+      "week": 1,
+      "id": "w1-q6",
+      "type": "deep",
+      "category": "technology",
+      "difficulty": "medium",
+      "question": "Name a warehouse management system (WMS) vendor.",
+      "prompt": "One vendor name is enough. Rarer answers are worth more.",
+      "explanation": "The WMS market runs from a few very large suites down to a long tail of specialists. Knowing the tail is usually what separates someone who has run a go-live from someone who has read the Magic Quadrant.",
+      "source": "https://www.gartner.com/en/information-technology/glossary/warehouse-management-systems-wms",
+      "acceptedAnswers": [
+        { "answer": "Manhattan Associates", "rarity": "common", "aliases": ["manhattan", "manhattan active", "manhattan scale", "manhattan wmos"] },
+        { "answer": "Blue Yonder", "rarity": "common", "aliases": ["blueyonder", "jda", "jda software", "blue yonder wms"] },
+        { "answer": "SAP EWM", "rarity": "common", "aliases": ["sap", "sap extended warehouse management", "ewm", "s4", "s/4", "s4 hana", "sap s/4hana", "sap wm"] },
+        { "answer": "Oracle Warehouse Management", "rarity": "uncommon", "aliases": ["oracle", "oracle wms", "oracle fusion wms", "netsuite wms"] },
+        { "answer": "Körber", "rarity": "uncommon", "aliases": ["korber", "koerber", "highjump", "high jump", "korber supply chain"] },
+        { "answer": "Infor WMS", "rarity": "uncommon", "aliases": ["infor", "infor scm", "infor nexus wms"] },
+        { "answer": "Microsoft Dynamics 365 Supply Chain Management", "rarity": "uncommon", "aliases": ["microsoft", "dynamics", "dynamics 365", "d365", "axapta", "ax"] },
+        { "answer": "Tecsys", "rarity": "rare", "aliases": ["tecsys itopia", "tec sys"] },
+        { "answer": "Softeon", "rarity": "rare", "aliases": ["soft eon"] },
+        { "answer": "Reply (Click Reply)", "rarity": "rare", "aliases": ["reply", "click reply", "logistics reply"] },
+        { "answer": "Generix", "rarity": "rare", "aliases": ["generix group", "generix solochain"] },
+        { "answer": "Made4net", "rarity": "gem", "aliases": ["made 4 net", "made4net synapse"] },
+        { "answer": "Mantis", "rarity": "gem", "aliases": ["mantis logistics vision", "logistics vision suite"] },
+        { "answer": "Deposco", "rarity": "gem", "aliases": ["deposco bright suite"] },
+        { "answer": "Slim4 / Slimstock", "rarity": "gem", "aliases": ["slimstock", "slim4"] },
+        { "answer": "Zebra / Fetch", "rarity": "gem", "aliases": ["zebra", "fetch robotics", "zebra reflexis"] }
+      ]
+    },
+    {
+      "week": 1,
+      "id": "w1-q7",
+      "type": "deep",
+      "category": "industry",
+      "difficulty": "hard",
+      "question": "Name a container port that handles more than 10 million TEU a year.",
+      "prompt": "City or port name. Rarer answers are worth more.",
+      "explanation": "About twenty ports worldwide clear 10 million TEU. Over half of them are in Asia, which is why a disruption at any one of them shows up in ANZ and SEA lead times within days.",
+      "source": "https://unctad.org/topic/transport-and-trade-logistics/review-of-maritime-transport",
+      "acceptedAnswers": [
+        { "answer": "Shanghai", "rarity": "common", "aliases": ["port of shanghai", "yangshan"] },
+        { "answer": "Singapore", "rarity": "common", "aliases": ["psa", "port of singapore", "tuas"] },
+        { "answer": "Ningbo-Zhoushan", "rarity": "uncommon", "aliases": ["ningbo", "zhoushan", "ningbo zhoushan"] },
+        { "answer": "Shenzhen", "rarity": "uncommon", "aliases": ["yantian", "shekou", "chiwan"] },
+        { "answer": "Qingdao", "rarity": "uncommon", "aliases": ["tsingtao port"] },
+        { "answer": "Busan", "rarity": "uncommon", "aliases": ["pusan", "port of busan"] },
+        { "answer": "Guangzhou", "rarity": "uncommon", "aliases": ["nansha"] },
+        { "answer": "Tianjin", "rarity": "rare", "aliases": ["xingang"] },
+        { "answer": "Hong Kong", "rarity": "rare", "aliases": ["kwai tsing", "hk port"] },
+        { "answer": "Rotterdam", "rarity": "rare", "aliases": ["port of rotterdam", "maasvlakte"] },
+        { "answer": "Jebel Ali (Dubai)", "rarity": "rare", "aliases": ["dubai", "jebel ali", "dp world dubai"] },
+        { "answer": "Port Klang", "rarity": "rare", "aliases": ["klang", "westports", "northport"] },
+        { "answer": "Antwerp-Bruges", "rarity": "rare", "aliases": ["antwerp", "zeebrugge", "antwerp bruges"] },
+        { "answer": "Los Angeles", "rarity": "rare", "aliases": ["la port", "san pedro", "port of los angeles"] },
+        { "answer": "Xiamen", "rarity": "gem", "aliases": ["amoy"] },
+        { "answer": "Kaohsiung", "rarity": "gem", "aliases": ["taiwan kaohsiung"] },
+        { "answer": "Tanjung Pelepas", "rarity": "gem", "aliases": ["ptp", "tanjung pelepas"] },
+        { "answer": "Long Beach", "rarity": "gem", "aliases": ["port of long beach"] },
+        { "answer": "Laem Chabang", "rarity": "gem", "aliases": ["laemchabang", "thailand laem chabang"] },
+        { "answer": "Colombo", "rarity": "gem", "aliases": ["sri lanka colombo"] },
+        { "answer": "New York and New Jersey", "rarity": "gem", "aliases": ["new york", "newark", "ny nj", "port of new york"] },
+        { "answer": "Cai Mep", "rarity": "gem", "aliases": ["caimep", "ho chi minh port", "vung tau"] }
+      ]
+    },
+
+    {
+      "week": 2,
+      "id": "w2-q1",
+      "type": "mc",
+      "category": "technology",
+      "difficulty": "easy",
+      "question": "What distinguishes \"physical AI\" from the AI most people have used at work?",
+      "options": [
+        "It runs only on quantum hardware",
+        "It perceives and acts in the physical world, so it has to obey physics and safety limits",
+        "It is trained only on text and images",
+        "It is any AI model deployed on a company server rather than in the cloud"
+      ],
+      "answerIndex": 1,
+      "explanation": "Physical AI closes the loop with the real world through robots, vehicles and machines. The hard part is not the model, it is perception, latency and safety when a wrong action moves a real object.",
+      "source": "https://www.nist.gov/industry-impacts/advanced-manufacturing"
+    },
+    {
+      "week": 2,
+      "id": "w2-q2",
+      "type": "mc",
+      "category": "industry",
+      "difficulty": "medium",
+      "question": "Under the GHG Protocol, which emissions are usually the largest share for a manufacturer?",
+      "options": [
+        "Scope 1, from fuel burned on site",
+        "Scope 2, from purchased electricity",
+        "Scope 3, from the value chain upstream and downstream",
+        "They are typically equal thirds"
+      ],
+      "answerIndex": 2,
+      "explanation": "For most manufacturers Scope 3 dwarfs the other two, often above 80 per cent, because it covers purchased goods, logistics and the use of the product. That is also why it is the hardest to measure.",
+      "source": "https://ghgprotocol.org/corporate-value-chain-scope-3-standard"
+    },
+    {
+      "week": 2,
+      "id": "w2-q3",
+      "type": "mc",
+      "category": "technology",
+      "difficulty": "medium",
+      "question": "On a factory floor, what is overall equipment effectiveness (OEE) the product of?",
+      "options": [
+        "Uptime, output and headcount",
+        "Availability, performance and quality",
+        "Throughput, yield and cost per unit",
+        "Capacity, utilisation and demand"
+      ],
+      "answerIndex": 1,
+      "explanation": "OEE multiplies availability, performance and quality, so a plant running 90 per cent on each scores about 73 per cent. It is blunt on purpose: it makes hidden losses visible.",
+      "source": "https://www.nist.gov/industry-impacts/advanced-manufacturing"
+    },
+    {
+      "week": 2,
+      "id": "w2-q4",
+      "type": "mc",
+      "category": "industry",
+      "difficulty": "hard",
+      "question": "The World Economic Forum's Global Lighthouse Network recognises sites for what?",
+      "options": [
+        "The lowest unit cost in their sector",
+        "Scaling Fourth Industrial Revolution technologies with proven operational impact",
+        "Running entirely on renewable power",
+        "Holding the most patents in advanced manufacturing"
+      ],
+      "answerIndex": 1,
+      "explanation": "Lighthouse status is about scaling technology past the pilot stage and proving the operational and sustainability gains, which is exactly where most digital manufacturing programmes stall.",
+      "source": "https://initiatives.weforum.org/global-lighthouse-network/home"
+    },
+    {
+      "week": 2,
+      "id": "w2-q5",
+      "type": "mc",
+      "category": "accenture offering",
+      "difficulty": "medium",
+      "question": "In a supply chain control tower, what is the point of the \"tower\" metaphor?",
+      "options": [
+        "All the data is stored in one physical data centre",
+        "It is a tall org chart with planners reporting into one leader",
+        "One place sees across silos end to end and can direct a response",
+        "It replaces the ERP, WMS and TMS with one application"
+      ],
+      "answerIndex": 2,
+      "explanation": "A control tower is visibility plus authority. Seeing the disruption is only half of it; the tower is where someone can decide and trigger the response across functions.",
+      "source": "https://www.accenture.com/us-en/services/supply-chain-operations-index"
+    },
+    {
+      "week": 2,
+      "id": "w2-q6",
+      "type": "deep",
+      "category": "industry",
+      "difficulty": "medium",
+      "question": "Name a critical mineral used in lithium-ion electric vehicle batteries.",
+      "prompt": "One mineral or element. Rarer answers are worth more.",
+      "explanation": "EV battery chemistry is a supply chain problem before it is a chemistry problem. Most of these minerals have refining concentrated in a handful of countries, which is why they sit on every critical minerals list.",
+      "source": "https://www.iea.org/topics/critical-minerals",
+      "acceptedAnswers": [
+        { "answer": "Lithium", "rarity": "common", "aliases": ["li", "lithium carbonate", "lithium hydroxide", "spodumene"] },
+        { "answer": "Cobalt", "rarity": "common", "aliases": ["co"] },
+        { "answer": "Nickel", "rarity": "common", "aliases": ["ni", "nickel sulphate", "nickel sulfate"] },
+        { "answer": "Graphite", "rarity": "uncommon", "aliases": ["natural graphite", "synthetic graphite", "carbon anode"] },
+        { "answer": "Manganese", "rarity": "uncommon", "aliases": ["mn"] },
+        { "answer": "Copper", "rarity": "uncommon", "aliases": ["cu"] },
+        { "answer": "Aluminium", "rarity": "rare", "aliases": ["aluminum", "al", "bauxite"] },
+        { "answer": "Phosphorus (LFP)", "rarity": "rare", "aliases": ["phosphate", "lfp", "iron phosphate", "phosphorous"] },
+        { "answer": "Rare earth elements", "rarity": "rare", "aliases": ["rare earths", "neodymium", "dysprosium", "ree"] },
+        { "answer": "Silicon", "rarity": "gem", "aliases": ["si", "silicon anode"] },
+        { "answer": "Fluorspar", "rarity": "gem", "aliases": ["fluorite", "fluorine", "lipf6"] },
+        { "answer": "Vanadium", "rarity": "gem", "aliases": ["v"] },
+        { "answer": "Titanium", "rarity": "gem", "aliases": ["ti", "lithium titanate", "lto"] }
+      ]
+    },
+    {
+      "week": 2,
+      "id": "w2-q7",
+      "type": "deep",
+      "category": "technology",
+      "difficulty": "hard",
+      "question": "Name a supply chain planning or ERP vendor used in manufacturing.",
+      "prompt": "One vendor name. Rarer answers are worth more.",
+      "explanation": "Planning and ERP are two different conversations that get collapsed into one. Knowing which vendors sit in the planning layer versus the system of record is half the battle in a selection.",
+      "source": "https://www.gartner.com/en/information-technology/glossary/erp-enterprise-resource-planning",
+      "acceptedAnswers": [
+        { "answer": "SAP", "rarity": "common", "aliases": ["s4", "s/4", "s4 hana", "sap s/4hana", "sap ibp", "ibp", "sap apo", "apo", "ecc"] },
+        { "answer": "Oracle", "rarity": "common", "aliases": ["oracle fusion", "oracle cloud scm", "netsuite", "jd edwards", "jde"] },
+        { "answer": "Blue Yonder", "rarity": "common", "aliases": ["blueyonder", "jda", "jda software", "i2"] },
+        { "answer": "Kinaxis", "rarity": "uncommon", "aliases": ["rapidresponse", "kinaxis maestro"] },
+        { "answer": "o9 Solutions", "rarity": "uncommon", "aliases": ["o9", "o nine"] },
+        { "answer": "Microsoft Dynamics 365", "rarity": "uncommon", "aliases": ["microsoft", "dynamics", "d365", "axapta"] },
+        { "answer": "Infor", "rarity": "uncommon", "aliases": ["infor ln", "infor m3", "baan"] },
+        { "answer": "Anaplan", "rarity": "rare", "aliases": ["anaplan supply chain"] },
+        { "answer": "Coupa (LLamasoft)", "rarity": "rare", "aliases": ["coupa", "llamasoft", "supply chain guru"] },
+        { "answer": "E2open", "rarity": "rare", "aliases": ["e2 open", "e two open"] },
+        { "answer": "Epicor", "rarity": "rare", "aliases": ["epicor kinetic"] },
+        { "answer": "IFS", "rarity": "gem", "aliases": ["ifs cloud", "ifs applications"] },
+        { "answer": "ToolsGroup", "rarity": "gem", "aliases": ["tools group", "so99"] },
+        { "answer": "Logility", "rarity": "gem", "aliases": ["american software", "logility voyager"] },
+        { "answer": "Relex", "rarity": "gem", "aliases": ["relex solutions"] },
+        { "answer": "QAD", "rarity": "gem", "aliases": ["qad adaptive erp", "mfg pro"] },
+        { "answer": "Sage", "rarity": "gem", "aliases": ["sage x3", "sage 300"] }
+      ]
+    }
+  ]
+}

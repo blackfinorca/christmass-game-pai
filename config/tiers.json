@@ -1,0 +1,14 @@
+{
+  "comment": "The supply chain tiers the probe descends through. 'depth' is the depth in metres at which the tier begins. The world floor sits at seabedDepth. Depth is 0.25 m per point, so a perfect round (1350 points) lands at 337.5 m.",
+  "metresPerPoint": 0.25,
+  "seabedDepth": 400,
+  "tiers": [
+    { "depth": 0,   "name": "Surface",          "label": "Port and distribution" },
+    { "depth": 40,  "name": "Tier 1",           "label": "Direct suppliers" },
+    { "depth": 95,  "name": "Tier 2",           "label": "Sub-assembly" },
+    { "depth": 155, "name": "Tier 3",           "label": "Components" },
+    { "depth": 215, "name": "Tier 4",           "label": "Processed materials" },
+    { "depth": 280, "name": "Tier 5",           "label": "Refining and smelting" },
+    { "depth": 340, "name": "Raw materials",    "label": "Extraction" }
+  ]
+}
