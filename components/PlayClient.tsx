@@ -25,6 +25,9 @@ export default function PlayClient({ tiers, seabed }: { tiers: Tier[]; seabed: n
 
   const week = Number(params.get('week'));
   const mode = params.get('mode') === 'practice' ? 'practice' : 'scored';
+  // The physics tuning panel is opt-in through the URL, so it can never appear
+  // in front of an audience by accident.
+  const tune = params.get('tune') === '1';
 
   return (
     <Game
@@ -33,6 +36,7 @@ export default function PlayClient({ tiers, seabed }: { tiers: Tier[]; seabed: n
       seabed={seabed}
       week={Number.isFinite(week) && week > 0 ? week : 1}
       mode={mode}
+      tune={tune}
     />
   );
 }

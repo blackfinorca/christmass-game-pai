@@ -37,6 +37,8 @@ interface Props {
   targetDepth: number;
   scoreEvent: ScoreEvent | null;
   insets?: Insets;
+  /** Handed the live simulation once, for the tuning panel. */
+  onWorldReady?: (world: World) => void;
   onEvent?: (type: 'tier' | 'seabed' | 'creak', strength: number) => void;
 }
 
@@ -91,6 +93,7 @@ export default function DescentScene({
   targetDepth,
   scoreEvent,
   insets,
+  onWorldReady,
   onEvent,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -105,6 +108,8 @@ export default function DescentScene({
   // animation loop down and restarts the simulation.
   const insetsRef = useRef<Insets>({ left: 0, top: 0, bottom: 0 });
   insetsRef.current = insets ?? { left: 0, top: 0, bottom: 0 };
+  const readyCb = useRef(onWorldReady);
+  readyCb.current = onWorldReady;
 
   // One World for the lifetime of the scene.
   if (!worldRef.current) {
@@ -115,6 +120,10 @@ export default function DescentScene({
       (window as unknown as { __deepTierWorld?: World }).__deepTierWorld = worldRef.current;
     }
   }
+
+  useEffect(() => {
+    if (worldRef.current) readyCb.current?.(worldRef.current);
+  }, []);
 
   // Score events drive the sim. Keyed on `seq` so the same points can land twice.
   const lastSeq = useRef(-1);

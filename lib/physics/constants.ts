@@ -37,6 +37,19 @@ export const RHO = 1026; // kg/m^3, seawater
 export const PROBE_MASS = 168; // kg
 /** Displaced volume. Buoyant mass is RHO * this = 179.6 kg, so it floats by 11.6 kg. */
 export const PROBE_VOLUME = 0.175; // m^3
+/**
+ * Depth at which the hull would compress to half its surface volume, in the
+ * model V(y) = V0 / (1 + y/HULL_COMPRESSION). Real hulls barely move over 400 m;
+ * this is exaggerated, and deliberately set so the probe reaches almost exactly
+ * neutral buoyancy at the seabed.
+ *
+ * It matters far more than it looks. Net buoyancy is (m - ρ·V)·g — the small
+ * difference between 168 kg and 179.6 kg — so a 6% squeeze on V is a 75% cut in
+ * the force holding the probe up. Near the surface it fights to go down; near
+ * the seabed it hangs. Lower this number to make the descent more committing.
+ */
+export const HULL_COMPRESSION = 6000; // m
+
 export const PROBE_LENGTH = 1.8; // m, hull length (used for inertia and drawing)
 export const PROBE_DIAMETER = 0.34; // m
 
@@ -101,11 +114,20 @@ export const DEADBAND_M = 0.06;
  * A common deep dive (50 pts) is a 2.5 m/s nudge; a gem (300 pts) is 15 m/s —
  * a genuinely harder shove that the body then carries.
  */
-export const IMPULSE_DV_PER_POINT = 0.05; // (m/s) per point
+export const IMPULSE_DV_PER_POINT = 0.062; // (m/s) per point
 /** Ceiling on a single impulse, so a huge score cannot launch the probe. */
-export const IMPULSE_DV_MAX = 18; // m/s
-/** Seconds of forced full thrust after an impulse, for the plume and the bubbles. */
-export const BOOST_SECONDS = 0.45;
+export const IMPULSE_DV_MAX = 20; // m/s
+/**
+ * How long the thruster takes to come back up after the ballast pulse.
+ *
+ * This is the constant that makes rarity readable. Without it the controller
+ * saturates the thruster the instant points land, so a common and a gem both go
+ * to full throttle and only the duration of the burn differs — the impulse is
+ * swallowed before you can see it. Holding the thruster down for a moment makes
+ * the body coast on the impulse alone first, so the size of the shove is the
+ * first thing you see, and drag visibly bleeds it off.
+ */
+export const SPOOL_SECONDS = 0.38;
 
 // ── Current field ────────────────────────────────────────────────────────────
 /** Two superposed sine components, varying with depth and time. Amplitudes in m/s. */
@@ -115,6 +137,12 @@ export const CURRENT_W1 = 0.31; // rad/s
 export const CURRENT_A2 = 0.45;
 export const CURRENT_K2 = 0.047;
 export const CURRENT_W2 = -0.19;
+/** A third, faster, much smaller component. The two slow ones have periods of
+ *  20 and 33 seconds, which leaves the probe looking parked between swells;
+ *  this one is what keeps it alive without reading as jitter. */
+export const CURRENT_A3 = 0.17;
+export const CURRENT_K3 = 0.19;
+export const CURRENT_W3 = 1.05;
 
 /**
  * Lift from angle of attack: the hull fishtails when it meets the flow at an

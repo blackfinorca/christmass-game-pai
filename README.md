@@ -40,6 +40,8 @@ to actually wait.
 | `npm run playtest` | End-to-end API test against a running server |
 | `npm run physics` | Compiles the sim and prints its response characteristics |
 
+To tune the descent by feel, open a round with `?tune=1` — see **Physics > Tuning it by hand**.
+
 ---
 
 ## How it plays
@@ -199,16 +201,39 @@ Vertical axis `y` is positive **downward**, everything is SI, and the forces are
 | Term | What it is |
 | --- | --- |
 | Weight | `m_dry · g` |
-| Buoyancy | `-ρ · V · g` — net upward, because the hull displaces more than it weighs |
+| Buoyancy | `-ρ · V(y) · g` — net upward, because the hull displaces more than it weighs |
 | Quadratic drag | `-½ · ρ · C_d · A · v·|v|` — this is what makes terminal velocity exist |
 | Linear drag | a small viscous term that kills jitter near rest and does nothing at speed |
 | Added mass | accelerating through a fluid drags fluid with you, so inertia is `m_dry + C_a·ρ·V` |
 | Thrust | the controller's output, clamped and slew-limited |
 
-Scoring does two things: it adds an **impulse** (`Δv = points × 0.05 m/s`, so a
-gem is a six times harder shove than a common), and it moves the setpoint. The
-probe then gets there through genuine dynamics — a kick, a drag-limited cruise, a
-braking phase the weaker reverse thruster cannot quite win, a small overshoot,
+**Buoyancy fades with depth.** The hull compresses under pressure,
+`V(y) = V₀ / (1 + y/6000)`, which is a 6% squeeze by the seabed — and that is
+enough to change everything, because net buoyancy is `(m − ρ·V)·g`, the small
+difference between 168 kg and 179.6 kg. The force holding the probe up goes
+**113 N at the surface → 84 N at 100 m → 29 N at 300 m → 3 N at the seabed**, so
+it reaches neutral buoyancy at the bottom of the world. Near the surface the
+descent is a fight; deep down it is a commitment.
+
+Scoring does two things: it adds an **impulse** (`Δv = points × 0.062 m/s`, so a
+gem is a six times harder shove than a common), and it moves the setpoint.
+
+The impulse would be invisible without the third thing. The controller saturates
+the thruster the instant points land, so a common and a gem both go straight to
+full throttle and only the length of the burn differs — the shove is swallowed
+before you can see it. So the ballast pulse **interrupts the thruster**, which
+then spools back up over `SPOOL_SECONDS`. For that moment the body is coasting on
+the impulse alone, and the size of the shove is the first thing you see:
+
+| | kick | after 0.21 s | peak | settle |
+| --- | --- | --- | --- | --- |
+| Common, 50 | 3.1 m/s | 0.7 m @ 4.6 m/s | 21.7 m/s | 1.98 s |
+| Choice, 150 | 9.3 m/s | 2.0 m @ 9.7 m/s | 32.6 m/s | 2.70 s |
+| Rare, 200 | 12.4 m/s | 2.6 m @ 12.1 m/s | 32.9 m/s | 3.08 s |
+| Gem, 300 | 18.6 m/s | 3.7 m @ 16.3 m/s | 33.4 m/s | 3.78 s |
+
+Then the thruster bites and flies it the rest of the way: a drag-limited cruise,
+a braking phase the weaker reverse thruster cannot quite win, a small overshoot,
 and a settle. Depth is `∫v dt`, so the number on screen and the object on screen
 are the same thing.
 
@@ -259,18 +284,50 @@ seconds does not try to run 3,600 substeps on its first frame back. The
 instead of spiralling into an ever-longer frame. Below about 10 fps the descent
 runs in slow motion rather than stuttering, which is the right failure.
 
-### Tuning
+### Tuning it by hand
+
+Open any round with **`?tune=1`** — for example
+<http://localhost:3000/play?week=1&mode=practice&tune=1> — and a tuning panel
+opens down the right-hand side. It is opt-in through the URL and nowhere else,
+so it cannot turn up in front of an audience.
+
+The sliders write straight into the mutable `TUNING` object the simulation reads
+every step, so a change is felt on the very next frame with no reload. The panel
+gives you:
+
+- **Live telemetry** — depth, rate, throttle, pitch, frames per second and
+  substeps per frame. If substeps is pinned at 12 the device is not keeping up.
+- **Fire a score** — a one-click impulse of each rarity, plus *to surface* and
+  *drive into seabed* for the contact cases. You do not have to play a round to
+  feel a gem.
+- **Measured response** — after each test it reports the kick, the peak rate, the
+  overshoot in metres and per cent, and the settle time. The measuring is done
+  inside the simulation, one sample per fixed step, so the peak is the real peak
+  and not whatever the renderer happened to catch, and the timings are in
+  simulated seconds — they stay honest on a slow device or a throttled tab.
+- **Copy changes** — hands back only the constants you actually moved, as
+  pasteable `export const` lines for `lib/physics/constants.ts`.
+
+The three sliders that matter most are grouped first, under **Feel**:
+
+| Slider | What it decides |
+| --- | --- |
+| **Impulse per point** | How hard a point shoves. This is what makes a gem feel unlike a common. |
+| **Thruster spool** | How long the body coasts on the impulse before the thruster bites. At 0 the shove is invisible; too high and the controller feels absent. |
+| **Brake optimism** | Above 1 it brakes later than it can, so it overshoots and settles back. `1.0` is clean, `1.35` is wallowy. |
+
+### Tuning it in the source
 
 Every constant is in `lib/physics/constants.ts` with a comment on what it does.
-The ones you are most likely to want:
+Beyond the three above:
 
 | Constant | Effect |
 | --- | --- |
 | `THRUST_MAX` | How hard it accelerates. Raise for a snappier descent. |
+| `THRUST_REVERSE` | Braking authority. Lower it for more overshoot and a heavier feel. |
 | `DRAG_CD_AXIAL`, `DRAG_AREA_AXIAL` | Terminal velocity is `√(T/k_d)`. Lower drag, faster probe. |
-| `BRAKE_OPTIMISM` | How optimistic the braking curve is about available deceleration. Above 1 it commits to a later brake than it can make, so it overshoots. `1.0` is clean, `1.3` is wallowy. **This is the single constant that decides whether the descent feels heavy or twitchy.** |
 | `KP_VELOCITY`, `KP_POSITION` | Inner and outer loop gains. Raise both for a tighter stop. |
-| `IMPULSE_DV_PER_POINT` | How much of a shove a point is worth. |
+| `HULL_COMPRESSION` | How fast buoyancy fades with depth. Lower makes the descent more committing. |
 | `LIFT_COEFFICIENT` | Fishtailing. Water is dense, so a textbook 0.8 diverges — 0.08 keeps it visible and bounded. |
 | `ANGULAR_DAMPING`, `RIGHTING_ARM` | How much the hull wobbles and how fast it rights itself. |
 | `TETHER_ITERATIONS`, `TETHER_DAMPING` | Rope stiffness. Fewer iterations means a stretchier cable. |
@@ -282,21 +339,20 @@ After changing anything, run:
 npm run physics
 ```
 
-That prints terminal velocity, effective mass, and the peak velocity, overshoot
-and settle time for each size of score, plus the integration guards. Current
-numbers on this build:
+That prints the same measurements as the panel, for every rarity at once, plus
+the integration guards. Current numbers on this build:
 
 ```
 terminal velocity (full thrust) : 33.91 m/s
 effective mass (axial)          : 189.5 kg  (dry 168, added 21.5)
-max accel down / up             : 70.6 / 39.6 m/s^2
+buoyancy with depth             : 0m 113N  100m 84N  200m 56N  300m 29N  400m 3N
 
-deep dive common   (50)    move   12.5 m | peak v  24.4 m/s | overshoot 1.01 m (8.1%) | settle 1.80 s
-multiple choice    (100)   move   25.0 m | peak v  30.2 m/s | overshoot 1.18 m (4.7%) | settle 2.22 s
-deep dive gem      (300)   move   75.0 m | peak v  33.4 m/s | overshoot 1.34 m (1.8%) | settle 3.67 s
+common (50)  12.5 m | kick  3.1 m/s -> coast 0.7 m @  4.6 m/s | peak 21.7 | over 0.64 m | settle 1.98 s
+choice (150) 37.5 m | kick  9.3 m/s -> coast 2.0 m @  9.7 m/s | peak 32.6 | over 1.31 m | settle 2.70 s
+gem    (300) 75.0 m | kick 18.6 m/s -> coast 3.7 m @ 16.3 m/s | peak 33.4 | over 1.40 m | settle 3.78 s
 
-framerate independence : 30fps 149.971 m | 60fps 149.971 m | 144fps 149.971 m | spread 0.0004 m
-simulation cost        : 0.024 ms per 60 fps frame (0.14% of the frame budget)
+framerate independence : 30fps 150.060 m | 60fps 150.060 m | 144fps 150.060 m | spread 0.0001 m
+simulation cost        : 0.054 ms per 60 fps frame (0.32% of the frame budget)
 ```
 
 In the browser, `__deepTierWorld` in the console is the live sim and
@@ -358,9 +414,17 @@ not a light-mode subject.
   `#7500C0` and `#460073` in support. Neutrals carry 60–70% of every view.
 - Sentence case everywhere, text left-aligned, square corners (`border-radius: 0`
   is set globally).
-- Plus Jakarta Sans as the executive fallback for Graphik — the guidance names it
-  for dense internal tools — with JetBrains Mono on every number so the depth
-  readout does not jitter as it counts. Never Inter, Roboto or system-ui.
+- Graphik first, so anyone on an Accenture device with it licensed and installed
+  gets the real brand font. Everyone else falls to **Plus Jakarta Sans**, the
+  executive fallback the guidance names for dense internal tools, and offline to
+  Gill Sans MT, which Office puts on every Windows machine. JetBrains Mono carries
+  every number so the depth readout does not jitter as it counts. Never Inter,
+  Roboto or system-ui.
+- Fonts are **self-hosted** from `/public/fonts` (four variable woff2 subsets,
+  92 KB total) rather than loaded through `next/font/google`. That keeps Google
+  out of the build, which matters because the Google font loader broke outright
+  on Next 15.5.29, and it means the page makes no third-party request — so it
+  works behind a locked-down corporate proxy and leaks no viewer IP addresses.
 - Rarity uses the purple sequential scale, brighter meaning rarer, because rarity
   is a value scale and that is what sequential palettes are for.
 - The underwater scene is an illustration layer with its own depth palette:
@@ -370,6 +434,29 @@ not a light-mode subject.
   draws the eye.
 
 ---
+
+## Dependencies
+
+`npm audit` on the first install flagged **Next 15.3.3 with a critical RCE**
+(GHSA-9qr9-h5gf-34mp, CVSS 10, React flight protocol deserialisation) plus
+several high-severity denial-of-service advisories. The project is now on
+**Next 15.5.29**, which clears all of them, and `npm audit fix` took the
+non-breaking bump for `sharp`.
+
+One finding remains, and it is a judgement call rather than an oversight:
+
+> **PostCSS path traversal via `sourceMappingURL` in CSS comments**
+> (GHSA-r28c-9q8g-f849, high). The vulnerable copy is the one bundled inside
+> Next, at `node_modules/next/node_modules/postcss`. npm will only clear it by
+> installing **Next 16**, a semver-major upgrade.
+
+It is left in place deliberately. The flaw is build-time only and needs
+attacker-controlled CSS; every stylesheet in this project is written by hand and
+nothing processes CSS from outside the repository, so there is no path to it
+here. Taking Next 16 means a major-version migration and a full re-verification
+for a risk this app does not carry. If your security review wants a clean audit
+regardless, that is the one change to make, and it should be its own piece of
+work rather than a quiet bump.
 
 ## Accessibility
 
@@ -389,7 +476,8 @@ not a light-mode subject.
 
 Run against the local dev server on 2 December 2026:
 
-- `npm run build` — clean, no type errors.
+- `npm run build` — clean, no type errors, on Next 15.5.29.
+- `npm audit` — see **Dependencies** below.
 - `npm run playtest` — **33 checks, all passing**: a full scored round, fuzzy
   matching on a typo, gem scoring, score equals the sum of its answers, depth
   equals 0.25 m per point, the one-attempt rule including a case variant,
@@ -397,10 +485,15 @@ Run against the local dev server on 2 December 2026:
   and MU validation, unknown run ids and wrong tokens refused, a client-posted
   score ignored, rate limiting firing on one IP and not on another, individual
   ranks contiguous, MU averages recomputed, MUs ranked by average not total.
-- `npm run physics` — settle times, overshoot, determinism at a fixed step,
-  framerate independence across 30/60/144 fps, the backgrounded-tab guard,
-  seabed restitution, the free body floating back to the surface, and per-frame
-  cost.
+- `npm run physics` — kick, coast, peak rate, overshoot and settle time for each
+  rarity, buoyancy against depth, determinism at a fixed step, framerate
+  independence across 30/60/144 fps, the backgrounded-tab guard, seabed
+  restitution, the free body floating back to the surface, and per-frame cost.
+- The tuning panel, in the browser: sliders drive the simulation live, and
+  restoring them reproduces the original measurements to the digit (gem: kick
+  18.6 m/s, peak 33.5, overshoot 1.40 m, settle 3.78 s — identical before and
+  after a round trip through impulse 0.12 / spool 0.9 / brake 1.35). The panel's
+  own measurements match the headless harness exactly.
 - Played a full scored round in the browser: 1,072 points, 268.0 m, Tier 4,
   rank 1. The simulation settled at **268.05 m** against the server's 268.0 m
   target, having overshot to 269.4 m and come back — the descent and the number
@@ -436,14 +529,22 @@ Run against the local dev server on 2 December 2026:
    is the one you would actually write, and the model is internally consistent,
    but the probe descends at 34 m/s where a real deep-sea vehicle does about 1.
    A quiz cannot spend six minutes on a descent.
-8. **The share text names rarity tiers but no answers** — "deep dives: common,
+8. **Hull compression is exaggerated.** A real pressure hull barely moves over
+   400 m; this one gives up 6% of its volume, which is what takes the probe from
+   firmly buoyant at the surface to neutral at the seabed. The mechanism is real,
+   the magnitude is a game decision.
+9. **The thruster is interrupted by the ballast pulse.** That is the licence
+   taken to make rarity readable — without it the controller saturates instantly
+   and every rarity looks the same. A real vehicle's ballast and thrust are
+   independent.
+10. **The share text names rarity tiers but no answers** — "deep dives: common,
    gem" tells a colleague how you did without telling them what to type.
-9. **Rate limiting is per process.** On Vercel each serverless instance keeps its
+11. **Rate limiting is per process.** On Vercel each serverless instance keeps its
    own counters, so the real limit is looser than the configured one. Fine for an
    internal weekly quiz, not fine for a public one.
-10. **Source links point at stable landing pages** rather than deep URLs, so they
+12. **Source links point at stable landing pages** rather than deep URLs, so they
     survive the site reorganisations that break citation links.
-11. **"Accenture offering" questions describe publicly published positioning**
+13. **"Accenture offering" questions describe publicly published positioning**
     only. Nothing in the content file is client-specific or confidential.
 
 ---

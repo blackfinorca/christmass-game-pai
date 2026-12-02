@@ -21,6 +21,7 @@ import * as C from './constants';
 import { ParticleSystem } from './particles';
 import { Probe, type ProbeState, currentAt } from './probe';
 import { Tether } from './tether';
+import { TUNING as T } from './tuning';
 
 export interface RenderState {
   /** Interpolated probe pose for this frame. */
@@ -43,6 +44,26 @@ export interface RenderState {
   target: number;
   current: number;
   time: number;
+}
+
+/**
+ * A tuning aid: what the body actually did in response to one scoring impulse.
+ * Sampled every fixed step rather than every rendered frame, so the peak is the
+ * real peak and the timings are in simulated seconds — which means the numbers
+ * stay honest on a slow device or in a throttled background tab.
+ */
+export interface MoveMeasurement {
+  label: string;
+  start: number;
+  target: number;
+  /** The instantaneous velocity the impulse added, m/s. */
+  kick: number;
+  /** Simulated seconds since the impulse. */
+  t: number;
+  peakV: number;
+  overshoot: number;
+  settle: number | null;
+  done: boolean;
 }
 
 export interface WorldEvent {
@@ -115,6 +136,44 @@ export class World {
     this.probe.applyScore(points, targetDepth);
   }
 
+  /** The most recent measured move, or null. Used by the tuning panel. */
+  measurement: MoveMeasurement | null = null;
+  private settledFor = 0;
+
+  /** Score, and record the response. */
+  measureScore(label: string, points: number, targetDepth: number) {
+    this.measurement = {
+      label,
+      start: this.probe.state.y,
+      target: targetDepth,
+      kick: Math.min(C.IMPULSE_DV_MAX, points * T.impulsePerPoint),
+      t: 0,
+      peakV: 0,
+      overshoot: 0,
+      settle: null,
+      done: false,
+    };
+    this.settledFor = 0;
+    this.score(points, targetDepth);
+  }
+
+  private sampleMeasurement(dt: number) {
+    const m = this.measurement;
+    if (!m || m.done) return;
+    const s = this.probe.state;
+    m.t += dt;
+    m.peakV = Math.max(m.peakV, s.vy);
+    m.overshoot = Math.max(m.overshoot, s.y - m.target);
+    const band = Math.max(0.15, Math.abs(m.target - m.start) * 0.02);
+    if (Math.abs(s.y - m.target) <= band && Math.abs(s.vy) < 0.25) {
+      this.settledFor += dt;
+      if (m.settle === null && this.settledFor > 0.3) m.settle = m.t - this.settledFor;
+    } else {
+      this.settledFor = 0;
+    }
+    if (m.settle !== null || m.t > 25) m.done = true;
+  }
+
   setTarget(depth: number) {
     this.probe.target = depth;
   }
@@ -162,7 +221,7 @@ export class World {
 
     // Scale and shake both come from the sim, not from a timer.
     const speedFrac = Math.min(1, Math.abs(s.vy) / Math.max(1, this.probe.terminalVelocity));
-    const targetPx = lerp(C.PX_PER_M_SLOW, C.PX_PER_M_FAST, speedFrac * speedFrac);
+    const targetPx = lerp(T.pxPerMSlow, T.pxPerMFast, speedFrac * speedFrac);
     this.pxPerM += (targetPx - this.pxPerM) * Math.min(1, dt * 3.2);
 
     this.shake = Math.max(
@@ -180,6 +239,7 @@ export class World {
     }
     this.probe.events.length = 0;
 
+    this.sampleMeasurement(dt);
     this.steps += 1;
   }
 

@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Descent, { type Insets, type ScoreEvent } from './Descent';
+import PhysicsPanel from './PhysicsPanel';
+import type { World } from '@/lib/physics/world';
 import { api, type Player } from '@/lib/client';
 import { sfx, setSoundEnabled } from '@/lib/audio';
 import type { PublicQuestion, Rarity, Tier } from '@/lib/types';
@@ -71,9 +73,11 @@ interface Props {
   seabed: number;
   week: number;
   mode: 'scored' | 'practice';
+  /** Opens the live physics tuning panel. Set by `?tune=1`. */
+  tune?: boolean;
 }
 
-export default function Game({ player, tiers, seabed, week, mode }: Props) {
+export default function Game({ player, tiers, seabed, week, mode, tune = false }: Props) {
   const [phase, setPhase] = useState<
     'loading' | 'question' | 'reveal' | 'done' | 'error' | 'already'
   >('loading');
@@ -90,6 +94,7 @@ export default function Game({ player, tiers, seabed, week, mode }: Props) {
   const [sound, setSound] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const [world, setWorld] = useState<World | null>(null);
   const [insets, setInsets] = useState<Insets>({ left: 0, top: 0, bottom: 0 });
   const panelRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -324,19 +329,28 @@ export default function Game({ player, tiers, seabed, week, mode }: Props) {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-acc-black">
-      <MemoDescent
-        tiers={stableTiers}
-        seabed={seabed}
-        targetDepth={targetDepth}
-        scoreEvent={scoreEvent}
-        insets={insets}
-        onEvent={onSceneEvent}
-      />
+      {/* While tuning, the scene gives up the right edge to the panel so the
+          depth gauge stays visible next to the sliders. */}
+      <div className={tune ? 'absolute inset-y-0 left-0 right-[20.5rem]' : 'absolute inset-0'}>
+        <MemoDescent
+          tiers={stableTiers}
+          seabed={seabed}
+          targetDepth={targetDepth}
+          scoreEvent={scoreEvent}
+          insets={insets}
+          onWorldReady={setWorld}
+          onEvent={onSceneEvent}
+        />
+      </div>
+
+      {tune && <PhysicsPanel world={world} />}
 
       {/* Top-right controls, over the scene. */}
       <div
         ref={controlsRef}
-        className="absolute top-0 right-0 z-20 flex items-center gap-2 p-4 sm:p-5"
+        className={`absolute top-0 z-20 flex items-center gap-2 p-4 sm:p-5 ${
+          tune ? 'right-[20.5rem]' : 'right-0'
+        }`}
       >
         <button
           type="button"

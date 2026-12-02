@@ -9,6 +9,7 @@
  */
 
 import * as C from './constants';
+import { TUNING as T } from './tuning';
 
 export interface ProbeState {
   /** Depth in metres, positive down. */
@@ -41,11 +42,17 @@ export interface ProbeTelemetry {
 
 const EPS = 1e-6;
 
-/** Lateral current at a given depth and time. Two superposed components. */
+/**
+ * Lateral current at a given depth and time. Three superposed components: two
+ * slow swells with 20 and 33 second periods, and a small fast one so the probe
+ * is never quite parked between them.
+ */
 export function currentAt(y: number, t: number): number {
   return (
-    C.CURRENT_A1 * Math.sin(y * C.CURRENT_K1 + t * C.CURRENT_W1) +
-    C.CURRENT_A2 * Math.sin(y * C.CURRENT_K2 + t * C.CURRENT_W2 + 1.7)
+    T.currentScale *
+    (C.CURRENT_A1 * Math.sin(y * C.CURRENT_K1 + t * C.CURRENT_W1) +
+      C.CURRENT_A2 * Math.sin(y * C.CURRENT_K2 + t * C.CURRENT_W2 + 1.7) +
+      C.CURRENT_A3 * Math.sin(y * C.CURRENT_K3 + t * C.CURRENT_W3 + 0.4))
   );
 }
 
@@ -61,28 +68,69 @@ export class Probe {
   /** Test hook: switch the depth-hold controller off to watch the raw body. */
   controlDisabled = false;
 
-  private boostTimer = 0;
+  private spoolTimer = 0;
   private seabed: number;
   private tierDepths: number[];
 
   /** Events the renderer and audio consume, cleared each frame by the world. */
   events: { type: 'tier' | 'seabed' | 'creak'; depth: number; strength: number }[] = [];
 
-  // Cached derived quantities.
-  readonly buoyantMass = C.RHO * C.PROBE_VOLUME;
-  readonly staticForce = (C.PROBE_MASS - C.RHO * C.PROBE_VOLUME) * C.G; // N, negative = upward
-  readonly mEffAxial = C.PROBE_MASS + C.ADDED_MASS_AXIAL * C.RHO * C.PROBE_VOLUME;
-  readonly mEffLateral = C.PROBE_MASS + C.ADDED_MASS_LATERAL * C.RHO * C.PROBE_VOLUME;
-  readonly kdAxial = 0.5 * C.RHO * C.DRAG_CD_AXIAL * C.DRAG_AREA_AXIAL;
-  readonly kdLateral = 0.5 * C.RHO * C.DRAG_CD_LATERAL * C.DRAG_AREA_LATERAL;
+  // Derived quantities. Several depend on live tuning, so they are getters
+  // rather than cached fields; they are all a handful of multiplications.
+
+  /**
+   * Displaced volume at depth. The hull compresses under pressure, so it carries
+   * less buoyancy the deeper it goes.
+   */
+  volumeAt(y: number): number {
+    return C.PROBE_VOLUME / (1 + Math.max(0, y) / T.hullCompression);
+  }
+
+  /**
+   * Net static force at depth, N. Positive is downward.
+   *
+   * This is where hull compression earns its place. The force is (m - rho*V)*g,
+   * the small difference between 168 kg and 179.6 kg, so squeezing V by a few
+   * per cent changes the result by most of itself. Near the surface the probe is
+   * firmly buoyant; near the seabed it hangs close to neutral.
+   */
+  staticForceAt(y: number): number {
+    return (C.PROBE_MASS - C.RHO * this.volumeAt(y)) * C.G;
+  }
+
+  /** Surface value, which is the controller's nominal model of itself. */
+  get staticForce(): number {
+    return this.staticForceAt(0);
+  }
+
+  get mEffAxial(): number {
+    return C.PROBE_MASS + C.ADDED_MASS_AXIAL * C.RHO * C.PROBE_VOLUME;
+  }
+  get mEffLateral(): number {
+    return C.PROBE_MASS + C.ADDED_MASS_LATERAL * C.RHO * C.PROBE_VOLUME;
+  }
+  get kdAxial(): number {
+    return 0.5 * C.RHO * T.dragCd * C.DRAG_AREA_AXIAL;
+  }
+  get kdLateral(): number {
+    return 0.5 * C.RHO * C.DRAG_CD_LATERAL * C.DRAG_AREA_LATERAL;
+  }
   readonly inertia =
     ((1 / 12) * C.PROBE_MASS * C.PROBE_LENGTH ** 2) * 1.8; // + fluid added inertia
-  readonly aMaxDown = (C.THRUST_MAX - Math.max(0, -this.staticForce)) / this.mEffAxial;
-  readonly aMaxUp = (C.THRUST_REVERSE + Math.max(0, -this.staticForce)) / this.mEffAxial;
-  /** Terminal velocity at full thrust, m/s. */
-  readonly terminalVelocity = Math.sqrt(
-    Math.max(0, (C.THRUST_MAX + this.staticForce) / this.kdAxial),
-  );
+
+  // The controller plans with surface values. At depth the body is a little
+  // heavier than its own model believes, so it brakes a shade late, which is
+  // what happens to any real controller carrying a nominal parameter set.
+  get aMaxDown(): number {
+    return (T.thrustMax - Math.max(0, -this.staticForce)) / this.mEffAxial;
+  }
+  get aMaxUp(): number {
+    return (T.thrustReverse + Math.max(0, -this.staticForce)) / this.mEffAxial;
+  }
+  /** Terminal velocity at full thrust at the surface, m/s. */
+  get terminalVelocity(): number {
+    return Math.sqrt(Math.max(0, (T.thrustMax + this.staticForce) / this.kdAxial));
+  }
 
   private lastTierIndex = 0;
 
@@ -95,8 +143,12 @@ export class Probe {
   applyScore(points: number, newTargetDepth: number) {
     this.target = newTargetDepth;
     if (points <= 0) return;
-    this.state.vy += Math.min(C.IMPULSE_DV_MAX, points * C.IMPULSE_DV_PER_POINT);
-    this.boostTimer = C.BOOST_SECONDS;
+    this.state.vy += Math.min(C.IMPULSE_DV_MAX, points * T.impulsePerPoint);
+    // The ballast pulse interrupts the thruster, so it has to spool back up.
+    // Until it does the body is coasting on the impulse alone, which is the one
+    // moment where the size of the shove is visible on its own.
+    this.spoolTimer = T.spoolSeconds;
+    this.state.thrust = Math.min(this.state.thrust, 0);
     // A hard burn kicks the nose off axis a little. Direction from the current.
     // The burn is never perfectly on axis; which way it kicks follows the flow.
     this.state.omega += Math.sign(this.state.vx || 1) * 0.22;
@@ -138,16 +190,16 @@ export class Probe {
     }
 
     // Outer loop: the fastest velocity from which we could still stop in time.
-    const brakeAccel = (error > 0 ? this.aMaxUp : this.aMaxDown) * C.BRAKE_OPTIMISM;
+    const brakeAccel = (error > 0 ? this.aMaxUp : this.aMaxDown) * T.brakeOptimism;
     const vStop = Math.sqrt(2 * brakeAccel * Math.abs(error));
     // Three limits, lowest wins: the cruise ceiling, the stopping curve, and a
     // plain proportional term that takes over near the target to stop the
     // bang-bang chatter the stopping curve would otherwise produce.
     const vDesired =
-      Math.sign(error) * Math.min(C.V_MAX, vStop, C.KP_POSITION * Math.abs(error));
+      Math.sign(error) * Math.min(T.vMax, vStop, T.kpPosition * Math.abs(error));
 
     // Inner loop: commanded acceleration from velocity error.
-    const aCmd = C.KP_VELOCITY * (vDesired - s.vy);
+    const aCmd = T.kpVelocity * (vDesired - s.vy);
 
     // Feedforward cancels what we already know: static buoyancy and drag.
     const dragNow = this.kdAxial * s.vy * Math.abs(s.vy) * this.pycnoclineFactor(s.y)
@@ -161,20 +213,24 @@ export class Probe {
 
     // ── Thruster ─────────────────────────────────────────────────────────────
     let wanted = this.controlDisabled ? 0 : this.controlThrust();
-    if (this.boostTimer > 0) {
-      this.boostTimer -= dt;
-      wanted = Math.max(wanted, C.THRUST_MAX * 0.92);
+    // While the thruster spools back up its ceiling rises from nothing, in both
+    // directions, so the body carries the impulse on its own first.
+    let ceiling = 1;
+    if (this.spoolTimer > 0) {
+      this.spoolTimer -= dt;
+      const u = 1 - Math.max(0, this.spoolTimer) / Math.max(1e-6, T.spoolSeconds);
+      ceiling = u * u;
     }
-    wanted = Math.min(C.THRUST_MAX, Math.max(-C.THRUST_REVERSE, wanted));
+    wanted = Math.min(T.thrustMax * ceiling, Math.max(-T.thrustReverse * ceiling, wanted));
     // Slew: the thruster cannot change output instantly.
-    const maxDelta = C.THRUST_SLEW * dt;
+    const maxDelta = T.thrustSlew * dt;
     s.thrust += Math.min(maxDelta, Math.max(-maxDelta, wanted - s.thrust));
 
     // ── Vertical ─────────────────────────────────────────────────────────────
     const pyc = this.pycnoclineFactor(s.y);
     const dragY =
       -this.kdAxial * pyc * s.vy * Math.abs(s.vy) - C.LINEAR_DRAG_AXIAL * s.vy;
-    const fy = this.staticForce + dragY + s.thrust;
+    const fy = this.staticForceAt(s.y) + dragY + s.thrust;
     const ay = fy / this.mEffAxial;
 
     s.vy += ay * dt;
@@ -221,7 +277,7 @@ export class Probe {
     const flowAngle = Math.atan2(relVx, Math.abs(s.vy) + EPS);
     const alpha = s.pitch - flowAngle;
     const lift =
-      0.5 * C.RHO * C.LIFT_COEFFICIENT * C.DRAG_AREA_AXIAL * speed * speed * Math.sin(2 * alpha);
+      0.5 * C.RHO * T.liftCoefficient * C.DRAG_AREA_AXIAL * speed * speed * Math.sin(2 * alpha);
 
     // Tether tension pulling it back under the winch, stiffening as it tautens.
     const tether =
@@ -236,9 +292,9 @@ export class Probe {
     }
 
     // ── Attitude ─────────────────────────────────────────────────────────────
-    const righting = -C.PROBE_MASS * C.G * C.RIGHTING_ARM * Math.sin(s.pitch);
+    const righting = -C.PROBE_MASS * C.G * T.rightingArm * Math.sin(s.pitch);
     const weather = -C.WEATHERVANE * speed * speed * Math.sin(s.pitch - flowAngle);
-    const damping = -(C.ANGULAR_DAMPING * (1 + C.ANGULAR_DAMPING_SPEED * speed)) * s.omega;
+    const damping = -(T.angularDamping * (1 + C.ANGULAR_DAMPING_SPEED * speed)) * s.omega;
     // The cable pulls on the tail, above the centre of mass, so a probe that has
     // drifted downstream hangs nose-out. At speed the weathervane wins and it
     // straightens up, which is exactly how a towed body behaves. Only the
@@ -264,8 +320,8 @@ export class Probe {
     this.telemetry.target = this.target;
     this.telemetry.accel = ay;
     this.telemetry.throttle =
-      s.thrust >= 0 ? s.thrust / C.THRUST_MAX : s.thrust / C.THRUST_REVERSE;
+      s.thrust >= 0 ? s.thrust / T.thrustMax : s.thrust / T.thrustReverse;
     this.telemetry.drag = Math.abs(dragY);
-    this.telemetry.boosting = this.boostTimer > 0;
+    this.telemetry.boosting = this.spoolTimer > 0;
   }
 }

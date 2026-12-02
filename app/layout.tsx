@@ -1,26 +1,20 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
 /**
- * Plus Jakarta Sans is the executive fallback for Graphik on the web: distinctive
- * but highly legible in a dense UI, which is what the brand guidance recommends
- * for a tool. JetBrains Mono carries the depth readout and every number, so the
- * digits are tabular and the depth does not jitter as it counts.
+ * Fonts are self-hosted from /public/fonts and declared in globals.css.
+ *
+ * Not `next/font/google`: that needs Google reachable at build time, which is a
+ * fragile thing to put in a build, and it broke outright on Next 15.5.29 when
+ * Google changed the shape of their CSS. Self-hosting also means the page makes
+ * no third-party request, so it works on a locked-down corporate network and
+ * leaks no viewer IP addresses to Google.
+ *
+ * Plus Jakarta Sans is the executive fallback for Graphik on the web — the brand
+ * guidance names it for dense internal tools. JetBrains Mono carries the depth
+ * readout and every number, so the digits are tabular and the depth does not
+ * jitter as it counts. Both are variable fonts, 92 KB for all four subsets.
  */
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  variable: '--font-jakarta',
-  display: 'swap',
-});
-
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-mono-face',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'Deep Tier',
@@ -37,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${mono.variable}`}>
+    <html lang="en">
       <body className="min-h-dvh bg-acc-black text-acc-white antialiased">{children}</body>
     </html>
   );

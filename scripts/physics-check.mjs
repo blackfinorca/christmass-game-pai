@@ -31,11 +31,25 @@ function run(label, points, { startScore = 0 } = {}) {
   let overshoot = 0;
   let settleTime = null;
   let settledFor = 0;
+  // The impulse phase: how far the body travels on the shove alone, before the
+  // thruster has spooled back up. This is what makes a gem feel unlike a common,
+  // so it is worth a number rather than a hope.
+  // Sampled partway through the spool, where the thruster is still at about a
+  // third of its ceiling, so this is mostly the impulse and drag.
+  const coastWindow = C.SPOOL_SECONDS * 0.55;
+  const kick = Math.min(C.IMPULSE_DV_MAX, points * C.IMPULSE_DV_PER_POINT);
+  let coastDistance = null;
+  let coastV = null;
   const band = Math.max(0.15, Math.abs(target - startScore * M_PER_POINT) * 0.02);
+  const start = w.probe.state.y;
 
   for (let i = 0; i < 60 * 25; i++) {
     const s = w.advance(dt);
     t += dt;
+    if (coastDistance === null && t >= coastWindow) {
+      coastDistance = s.depth - start;
+      coastV = s.vy;
+    }
     peakV = Math.max(peakV, s.vy);
     overshoot = Math.max(overshoot, s.depth - target);
     if (Math.abs(s.depth - target) <= band && Math.abs(s.vy) < 0.25) {
@@ -50,11 +64,12 @@ function run(label, points, { startScore = 0 } = {}) {
   const move = target - startScore * M_PER_POINT;
   console.log(
     `${label.padEnd(26)} move ${move.toFixed(1).padStart(6)} m | ` +
+      `kick ${kick.toFixed(1).padStart(4)} m/s -> coast ${(coastDistance ?? 0).toFixed(1).padStart(4)} m @ ${(coastV ?? 0).toFixed(1).padStart(4)} m/s | ` +
       `peak v ${peakV.toFixed(1).padStart(5)} m/s | ` +
       `overshoot ${overshoot.toFixed(2).padStart(5)} m (${((overshoot / Math.max(move, 0.01)) * 100).toFixed(1)}%) | ` +
       `settle ${settleTime === null ? '  >25' : settleTime.toFixed(2).padStart(5)} s`,
   );
-  return { peakV, overshoot, settleTime };
+  return { peakV, overshoot, settleTime, coastDistance };
 }
 
 console.log('\nDeep Tier — descent simulation check');
@@ -66,6 +81,13 @@ console.log(`free rise (no thrust)           : ${Math.sqrt(Math.abs(w0.probe.sta
 console.log(`effective mass (axial)          : ${w0.probe.mEffAxial.toFixed(1)} kg  (dry ${C.PROBE_MASS}, added ${(w0.probe.mEffAxial - C.PROBE_MASS).toFixed(1)})`);
 console.log(`max accel down / up             : ${w0.probe.aMaxDown.toFixed(1)} / ${w0.probe.aMaxUp.toFixed(1)} m/s^2`);
 console.log(`net static force                : ${w0.probe.staticForce.toFixed(1)} N (negative = buoyant)`);
+console.log(
+  `buoyancy with depth            : ` +
+    [0, 100, 200, 300, 400]
+      .map((d) => `${d}m ${(-w0.probe.staticForceAt(d)).toFixed(0)}N`)
+      .join('  ') +
+    `  (hull compression ${C.HULL_COMPRESSION} m)`,
+);
 console.log('-'.repeat(96));
 
 run('deep dive common   (50)', 50);

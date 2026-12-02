@@ -13,6 +13,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import type { Tier } from '@/lib/types';
 import type { Insets, ScoreEvent } from './DescentScene';
+import type { World } from '@/lib/physics/world';
 
 const DescentScene = dynamic(() => import('./DescentScene'), { ssr: false });
 
@@ -24,6 +25,7 @@ interface Props {
   targetDepth: number;
   scoreEvent: ScoreEvent | null;
   insets?: Insets;
+  onWorldReady?: (world: World) => void;
   onEvent?: (type: 'tier' | 'seabed' | 'creak', strength: number) => void;
 }
 
