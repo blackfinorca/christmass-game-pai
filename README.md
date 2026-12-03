@@ -383,6 +383,16 @@ particles. Reduced motion means less movement, never less information.
   backed by a partial unique index on `(name_key, week)` for scored, non-abandoned
   runs, so a double submit loses the race rather than creating two runs. Name
   matching is case- and punctuation-insensitive.
+- **A start that did not take does not burn the week.** If a scored run already
+  exists but is still active with no answers on it — a double submit, a refresh
+  before the first answer, a retry — the same run is handed back with its clock
+  reset, rather than refused. Only a run with an answer on it counts as played.
+  Without this, one stray duplicate request locks a player out of the week
+  permanently, which is exactly what happened in development: React Strict Mode
+  runs effects twice, the second request collided with the row the first had
+  just created, and the player saw "you have already played" without answering
+  a single question. The client now shares one in-flight request across both
+  effect invocations, and the server tolerates the duplicate either way.
 - **Rate limiting** is a per-IP sliding window: 12 round starts per 10 minutes,
   120 answers per minute, 180 reads per minute. It is per process, which is enough
   to stop one machine hammering an internal quiz. A shared limiter (Vercel KV,
@@ -437,26 +447,28 @@ not a light-mode subject.
 
 ## Dependencies
 
-`npm audit` on the first install flagged **Next 15.3.3 with a critical RCE**
-(GHSA-9qr9-h5gf-34mp, CVSS 10, React flight protocol deserialisation) plus
-several high-severity denial-of-service advisories. The project is now on
-**Next 15.5.29**, which clears all of them, and `npm audit fix` took the
-non-breaking bump for `sharp`.
+`npm audit` reports **0 vulnerabilities**.
 
-One finding remains, and it is a judgement call rather than an oversight:
+Getting there took two steps. The first install pulled **Next 15.3.3, which
+carried a critical RCE** (GHSA-9qr9-h5gf-34mp, CVSS 10, React flight protocol
+deserialisation) plus several high-severity denial-of-service advisories.
+Next 15.5.29 cleared those, but left a high-severity PostCSS path traversal in
+the copy bundled inside Next, fixable only by a major version. The project is
+now on **Next 16.5.0 and React 19.3.1**, which clears everything.
 
-> **PostCSS path traversal via `sourceMappingURL` in CSS comments**
-> (GHSA-r28c-9q8g-f849, high). The vulnerable copy is the one bundled inside
-> Next, at `node_modules/next/node_modules/postcss`. npm will only clear it by
-> installing **Next 16**, a semver-major upgrade.
+What the Next 16 upgrade needed, for the record:
 
-It is left in place deliberately. The flaw is build-time only and needs
-attacker-controlled CSS; every stylesheet in this project is written by hand and
-nothing processes CSS from outside the repository, so there is no path to it
-here. Taking Next 16 means a major-version migration and a full re-verification
-for a risk this app does not carry. If your security review wants a clean audit
-regardless, that is the one change to make, and it should be its own piece of
-work rather than a quiet bump.
+- `next lint` is removed, so the (unused) `lint` script went with it.
+- Next rewrote `tsconfig.json`: `jsx` must be `react-jsx`, and `.next/dev/types`
+  joins the include list.
+- **Turbopack is now the default for `next build`**, not just `next dev`. There
+  is no custom webpack config here, so nothing had to move.
+- `next build` no longer prints bundle sizes.
+
+Nothing else applied: no `middleware.ts` to rename to `proxy.ts`, no `params` or
+`searchParams` page props to await, no `cookies()`/`headers()` calls, no
+`next/image`, no parallel routes, no experimental flags. The route handlers take
+`Request` directly, which is unchanged.
 
 ## Accessibility
 
@@ -476,15 +488,17 @@ work rather than a quiet bump.
 
 Run against the local dev server on 2 December 2026:
 
-- `npm run build` — clean, no type errors, on Next 15.5.29.
-- `npm audit` — see **Dependencies** below.
-- `npm run playtest` — **33 checks, all passing**: a full scored round, fuzzy
+- `npm run build` — clean, no type errors, on Next 16.5.0 with Turbopack.
+- `npm audit` — **0 vulnerabilities**. See **Dependencies** above.
+- `npm run playtest` — **37 checks, all passing**: a full scored round, fuzzy
   matching on a typo, gem scoring, score equals the sum of its answers, depth
   equals 0.25 m per point, the one-attempt rule including a case variant,
-  practice staying unranked, past weeks playable and future weeks closed, name
-  and MU validation, unknown run ids and wrong tokens refused, a client-posted
-  score ignored, rate limiting firing on one IP and not on another, individual
-  ranks contiguous, MU averages recomputed, MUs ranked by average not total.
+  a second start before any answer resuming the same run rather than burning
+  the week, practice staying unranked, past weeks playable and future weeks
+  closed, name and MU validation, unknown run ids and wrong tokens refused, a
+  client-posted score ignored, rate limiting firing on one IP and not on
+  another, individual ranks contiguous, MU averages recomputed, MUs ranked by
+  average not total.
 - `npm run physics` — kick, coast, peak rate, overshoot and settle time for each
   rarity, buoyancy against depth, determinism at a fixed step, framerate
   independence across 30/60/144 fps, the backgrounded-tab guard, seabed
@@ -494,10 +508,10 @@ Run against the local dev server on 2 December 2026:
   18.6 m/s, peak 33.5, overshoot 1.40 m, settle 3.78 s — identical before and
   after a round trip through impulse 0.12 / spool 0.9 / brake 1.35). The panel's
   own measurements match the headless harness exactly.
-- Played a full scored round in the browser: 1,072 points, 268.0 m, Tier 4,
-  rank 1. The simulation settled at **268.05 m** against the server's 268.0 m
-  target, having overshot to 269.4 m and come back — the descent and the number
-  are the same object.
+- Played a full scored round in the browser on Next 16: 7 of 7 correct, 1,060
+  points, 265.0 m, Tier 4, rank 9 of 27. On an earlier build the simulation
+  settled at **268.05 m** against the server's 268.0 m target, having overshot
+  to 269.4 m and come back — the descent and the number are the same object.
 - Checked both leaderboards, practice mode, the already-played panel, the share
   text, and the layout at phone width.
 

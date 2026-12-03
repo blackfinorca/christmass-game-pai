@@ -47,6 +47,8 @@ export interface Store {
   saveRun(run: Run): Promise<void>;
   /** True if this name already has a finished or active scored run this week. */
   hasScoredRun(nameKey: string, week: number): Promise<boolean>;
+  /** That run itself, so a freshly created one can be resumed rather than refused. */
+  findScoredRun(nameKey: string, week: number): Promise<Run | null>;
   /** Best finished scored run per player for a week, descending. */
   weeklyIndividuals(week: number, limit: number): Promise<IndividualRow[]>;
   /** Best single finished scored run per player across all weeks, descending. */

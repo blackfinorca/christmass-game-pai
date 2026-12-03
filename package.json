@@ -6,7 +6,6 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
     "migrate": "node scripts/migrate.mjs",
     "physics": "tsc lib/physics/world.ts --outDir .physics-build --module es2022 --target es2022 --moduleResolution bundler --skipLibCheck && node scripts/fix-esm.mjs && node scripts/physics-check.mjs",
     "seed": "node scripts/seed.mjs",
@@ -14,15 +13,15 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
-    "next": "^15.5.29",
-    "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.8",
     "@types/node": "^22.15.29",
-    "@types/react": "^19.1.6",
-    "@types/react-dom": "^19.1.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3"
   }

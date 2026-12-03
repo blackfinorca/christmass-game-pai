@@ -34,12 +34,38 @@ export async function POST(req: Request) {
 
   // Scored only on the live week, and only once per name.
   const wantsPractice = body.mode === 'practice' || requested !== live;
-  let mode: Run['mode'] = wantsPractice ? 'practice' : 'scored';
-  if (mode === 'scored' && (await store.hasScoredRun(nameKey, requested))) {
-    return fail('You have already played this week.', 409, {
-      reason: 'already-played',
-      week: requested,
-    });
+  const mode: Run['mode'] = wantsPractice ? 'practice' : 'scored';
+
+  if (mode === 'scored') {
+    const existing = await store.findScoredRun(nameKey, requested);
+    if (existing) {
+      // An active run with no answers yet is not a played week, it is a start
+      // that did not take: a double submit, a refresh before the first answer,
+      // a retry. Refusing it would lock the player out of the week for good, so
+      // hand the same run back and reset its clock. Anything with an answer on
+      // it is a real attempt and is refused.
+      if (existing.status === 'active' && existing.answers.length === 0) {
+        existing.issuedAt = Date.now();
+        await store.saveRun(existing);
+        return json({
+          runId: existing.id,
+          token: existing.token,
+          week: existing.week,
+          weekTitle: weekTitle(existing.week),
+          mode: existing.mode,
+          total: questions.length,
+          index: 0,
+          score: 0,
+          depth: depthForScore(0),
+          question: toPublic(questions[0]),
+          resumed: true,
+        });
+      }
+      return fail('You have already played this week.', 409, {
+        reason: 'already-played',
+        week: requested,
+      });
+    }
   }
 
   const now = Date.now();

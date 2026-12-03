@@ -60,12 +60,16 @@ export class NeonStore implements Store {
   }
 
   async hasScoredRun(nameKey: string, week: number): Promise<boolean> {
+    return (await this.findScoredRun(nameKey, week)) !== null;
+  }
+
+  async findScoredRun(nameKey: string, week: number): Promise<Run | null> {
     const rows = (await this.sql`
-      select 1 from runs
+      select * from runs
       where name_key = ${nameKey} and week = ${week} and mode = 'scored' and status <> 'abandoned'
       limit 1
     `) as Row[];
-    return rows.length > 0;
+    return rows.length ? toRun(rows[0]) : null;
   }
 
   async weeklyIndividuals(week: number, limit: number): Promise<IndividualRow[]> {

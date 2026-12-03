@@ -69,8 +69,15 @@ export class FileStore implements Store {
   }
 
   async hasScoredRun(nameKey: string, week: number): Promise<boolean> {
-    return Object.values(this.snapshot.runs).some(
-      (r) => r.nameKey === nameKey && r.week === week && r.mode === 'scored' && r.status !== 'abandoned',
+    return (await this.findScoredRun(nameKey, week)) !== null;
+  }
+
+  async findScoredRun(nameKey: string, week: number): Promise<Run | null> {
+    return (
+      Object.values(this.snapshot.runs).find(
+        (r) =>
+          r.nameKey === nameKey && r.week === week && r.mode === 'scored' && r.status !== 'abandoned',
+      ) ?? null
     );
   }
 

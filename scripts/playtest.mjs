@@ -168,6 +168,20 @@ const caseVariant = await post(
 );
 check('name matching ignores case and punctuation', caseVariant.status === 409, `status ${caseVariant.status}`);
 
+// ── A start that did not take must not burn the week ──────────────────────────
+console.log('\nResuming an unstarted scored run');
+const dupName = `Test Dup ${stamp}`;
+const dupIp = nextIp();
+const first = await post('/api/run', { name: dupName, marketId: 'anz', week: liveWeek, mode: 'scored' }, dupIp);
+const second = await post('/api/run', { name: dupName, marketId: 'anz', week: liveWeek, mode: 'scored' }, dupIp);
+check('a second start before any answer is not refused', second.status === 200, `status ${second.status}`);
+check('it hands back the same run', second.body.runId === first.body.runId, `${first.body.runId?.slice(0, 8)} vs ${second.body.runId?.slice(0, 8)}`);
+check('it is marked as resumed', second.body.resumed === true);
+// Once an answer is on it, it is a real attempt and must be refused.
+await post('/api/run/answer', { runId: first.body.runId, token: first.body.token, answer: 0 }, dupIp);
+const third = await post('/api/run', { name: dupName, marketId: 'anz', week: liveWeek, mode: 'scored' }, dupIp);
+check('once answered, a restart is refused', third.status === 409, `status ${third.status}`);
+
 // ── Practice stays off the leaderboard ────────────────────────────────────────
 console.log('\nPractice mode');
 const practice = await playRound(alice, 'anz', liveWeek, 'practice', { quiet: true });

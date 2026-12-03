@@ -149,32 +149,57 @@ export default function Game({ player, tiers, seabed, week, mode, tune = false }
   }, []);
 
   // ── Start the round ────────────────────────────────────────────────────────
+  //
+  // Starting a round has a side effect on the server: it consumes this player's
+  // one scored attempt for the week. React Strict Mode runs effects twice in
+  // development, so without this guard the second run would POST again, collide
+  // with the row the first one just created, and show "you have already played"
+  // to someone who has not answered a single question. The ref survives the
+  // remount that Strict Mode performs, so the request goes out exactly once per
+  // set of parameters.
+  const startedFor = useRef<string | null>(null);
+  const startRequest = useRef<Promise<StartResponse> | null>(null);
+
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await api<StartResponse>('/api/run', {
-          method: 'POST',
-          body: JSON.stringify({ name: player.name, marketId: player.marketId, week, mode }),
-        });
-        if (cancelled) return;
+    const key = `${player.name}|${player.marketId}|${week}|${mode}`;
+
+    // Fire the request only once per set of parameters, but let every effect
+    // invocation subscribe to the same promise. Guarding the request alone is
+    // not enough: the first invocation's cleanup would mark its own result as
+    // stale and nothing would ever apply it, leaving the round stuck on
+    // "lowering the probe". Sharing the promise means whichever invocation is
+    // still mounted applies the answer.
+    if (startedFor.current !== key) {
+      startedFor.current = key;
+      startRequest.current = api<StartResponse>('/api/run', {
+        method: 'POST',
+        body: JSON.stringify({ name: player.name, marketId: player.marketId, week, mode }),
+      });
+    }
+    const pending = startRequest.current;
+    if (!pending) return;
+
+    let active = true;
+    pending
+      .then((data) => {
+        if (!active) return;
         setRun(data);
         setQuestion(data.question);
         setIndex(0);
         setPhase('question');
-      } catch (e) {
-        if (cancelled) return;
-        const body = (e as Error & { body?: { reason?: string } }).body;
-        if (body?.reason === 'already-played') {
+      })
+      .catch((e: Error & { body?: { reason?: string } }) => {
+        if (!active) return;
+        if (e.body?.reason === 'already-played') {
           setPhase('already');
           return;
         }
-        setError((e as Error).message);
+        setError(e.message);
         setPhase('error');
-      }
-    })();
+      });
+
     return () => {
-      cancelled = true;
+      active = false;
     };
   }, [player.name, player.marketId, week, mode]);
 
