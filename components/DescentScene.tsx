@@ -15,6 +15,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as C from '@/lib/physics/constants';
+import { drawCreature } from './creatureArt';
 import { World } from '@/lib/physics/world';
 import type { Tier } from '@/lib/types';
 
@@ -470,7 +471,12 @@ export default function DescentScene({
     // Rolling cost of a frame, readable as `__deepTierPerf` in the console.
     // What matters for 60 fps is this number staying well under 16.7 ms, which
     // is measurable even when the browser throttles requestAnimationFrame.
-    const perf = { frameMs: 0, simMs: 0, drawMs: 0, substeps: 0, particles: 0, frames: 0 };
+    const perf = {
+      frameMs: 0, simMs: 0, drawMs: 0, substeps: 0, particles: 0, frames: 0,
+      // Layout the loop is actually using, for debugging from the console.
+      viewLeft: 0, viewTop: 0, viewBottom: 0, cx: 0, cy: 0, pxPerM: 0,
+      bandY: 0, bandX: 0, creatures: 0, creaturesDrawn: 0,
+    };
     if (typeof window !== 'undefined') {
       (window as unknown as { __deepTierPerf?: typeof perf }).__deepTierPerf = perf;
     }
@@ -485,6 +491,8 @@ export default function DescentScene({
       // Keep the particle band matched to what is actually visible.
       layout();
       world.viewHalfHeightM = Math.max(10, (viewBottom - viewTop) / 2 / s.pxPerM);
+      world.creatureBandY = Math.max(4, (viewBottom - viewTop) / 2 / s.pxPerM);
+      world.creatureBandX = Math.max(6, (w - viewLeft - GAUGE_W) / 2 / s.pxPerM);
       const simEnd = performance.now();
 
       for (const e of world.drainEvents()) eventCb.current?.(e.type, e.strength);
@@ -532,7 +540,26 @@ export default function DescentScene({
         ctx.fillRect(toScreenX(p.x) - r, y - r, r * 2, r * 2);
       }
 
-      // 6. Tether.
+      // 6. Creatures. Behind the probe, lit a little when its lamp is on them.
+      let drawn = 0;
+      for (const cr of world.creatures.list) {
+        const y = toScreenY(cr.y);
+        const lengthPx = Math.max(9, cr.size * pxPerM);
+        if (y < -lengthPx * 2 || y > h + lengthPx * 2) continue;
+        const x = toScreenX(cr.x);
+        if (x < viewLeft - lengthPx * 2 || x > w + lengthPx * 2) continue;
+        // The probe's lamp points down, so things below it catch the light.
+        const dx = cr.x - s.x;
+        const dy = cr.y - s.y;
+        const dist = Math.hypot(dx, dy);
+        const inCone = dy > 0 && Math.abs(dx) < 1.2 + dy * 0.55;
+        const lit = inCone ? Math.max(0, 1 - dist / 14) * 0.85 : Math.max(0, 1 - dist / 7) * 0.3;
+        drawCreature(ctx, cr, x, y, pxPerM, lineW, lit);
+        drawn += 1;
+      }
+      perf.creaturesDrawn = drawn;
+
+      // 7. Tether.
       const nodes = world.tether.nodes;
       ctx.beginPath();
       ctx.moveTo(toScreenX(nodes[0].x), toScreenY(nodes[0].y));
@@ -546,10 +573,10 @@ export default function DescentScene({
       ctx.lineWidth = Math.max(0.5, lineW * 0.6);
       ctx.stroke();
 
-      // 7. Probe.
+      // 8. Probe.
       drawProbe(toScreenX(s.x), toScreenY(s.y), s.pitch, pxPerM, s.throttle);
 
-      // 8. Bubbles.
+      // 9. Bubbles.
       for (const b of world.particles.bubbles) {
         const y = toScreenY(b.y);
         if (y < -20 || y > h + 20) continue;
@@ -566,7 +593,7 @@ export default function DescentScene({
         }
       }
 
-      // 9. Foreground snow, larger and dimmer, for depth.
+      // 10. Foreground snow, larger and dimmer, for depth.
       for (const p of snow) {
         if (p.layer <= 0.72) continue;
         const y = toScreenY(p.y);
@@ -578,7 +605,7 @@ export default function DescentScene({
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 10. Vignette, and surface light when shallow.
+      // 11. Vignette, and surface light when shallow.
       if (cam < 90) {
         const surf = ctx.createLinearGradient(0, 0, 0, h * 0.45);
         const k = Math.max(0, 1 - cam / 90);
@@ -594,7 +621,7 @@ export default function DescentScene({
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, w, h);
 
-      // 11. Gauge.
+      // 12. Gauge.
       drawGauge(s.depth, s.target, s.maxDepth);
 
       // Rolling averages, cheap exponential smoothing.
@@ -606,6 +633,15 @@ export default function DescentScene({
       perf.frameMs += (end - frameStart) * k - perf.frameMs * k;
       perf.substeps = world.lastFrameSteps;
       perf.particles = world.particles.bubbles.length + world.particles.snow.length;
+      perf.viewLeft = viewLeft;
+      perf.viewTop = viewTop;
+      perf.viewBottom = viewBottom;
+      perf.cx = cx;
+      perf.cy = cy;
+      perf.pxPerM = s.pxPerM;
+      perf.bandY = world.creatureBandY;
+      perf.bandX = world.creatureBandX;
+      perf.creatures = world.creatures.list.length;
 
       // HUD text, written straight into the DOM at 10 Hz.
       hudTick += delta;
@@ -643,7 +679,7 @@ export default function DescentScene({
       <canvas ref={canvasRef} className="block h-full w-full" aria-hidden="true" />
 
       {/* Depth readout. Lives over the canvas, square, left-aligned, mono digits. */}
-      <div className="pointer-events-none absolute top-0 left-0 p-4 sm:p-5 lg:left-[27rem]">
+      <div className="pointer-events-none absolute top-0 left-0 p-4 sm:p-5">
         <div className="border-l-[3px] border-acc-purple bg-acc-black/70 px-3 py-2 backdrop-blur-sm">
           <div className="eyebrow">Depth</div>
           <div className="flex items-baseline gap-1">

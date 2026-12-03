@@ -263,6 +263,41 @@ Secondary motion falls out of the same sim rather than being keyframed:
   real momentum to punch through, which is why crossing one reads as contact. The
   seabed is a hard floor with restitution.
 
+### Life in the water
+
+The water is populated, and the animals in it swim rather than slide. Each one
+carries a velocity and a heading, steers toward a desired velocity under a capped
+acceleration, and is slowed by quadratic drag, so nothing turns on a sixpence and
+everything has a speed it cannot exceed. They feel the same current the probe
+does, and they startle: a probe going past at thirty metres a second scatters
+them, one hanging still does not.
+
+| | How it moves |
+| --- | --- |
+| **Fish** | Arrive as a school and run a boids model against their own school: separation, alignment, cohesion, plus a wander term. Shallow water only, down to 200 m. |
+| **Jellyfish** | Genuine pulse propulsion. A pulse is an impulse along the bell axis; between pulses they coast and sink, which is why the motion has a rhythm rather than a speed. |
+| **Squid** | Jet propulsion — a hard, infrequent impulse along the heading, then a long glide with the arms streaming behind. |
+| **Anglerfish** | Deep only, below 230 m. Slow and deliberate, with a lure on a stalk that is the one purple thing on the animal. |
+| **Robotic fish** | Rare. Holds a heading precisely, then commits to a new one, with a tail that hinges in two rigid segments on a quantised phase so it reads as a machine imitating a fish. Blinking running lights. |
+| **Crewed submersible** | Rare. Big, slow, unbothered by the probe, crossing well above or below with its lamps on. |
+| **Alien** | Very rare, below 190 m. Hovers, then darts. Nothing else down there moves like it. |
+
+Body animation is derived rather than keyframed: a fish's tail beats at a
+frequency proportional to how fast it is actually swimming, and a jellyfish's
+bell is drawn from the same pulse timer that applied the impulse. Slow the animal
+down and the animation slows with it, because they are the same number.
+
+Spawning is depth-banded and weighted per *event*, not per animal — a fish event
+brings a whole school, so its weight has to be far below its share of the
+population or nothing else ever appears. The population target counts what is **in
+frame**, not what exists, because animals that have wandered off into the dark
+would otherwise hold the cap while the visible water empties out.
+
+Constants live at the top of `lib/physics/creatures.ts`: `SPECS` for the per-kind
+bands, weights, sizes and swim characteristics, `IN_VIEW_TARGET` for density, and
+the `W_` weights for the boids. Drawing is separate, in
+`components/creatureArt.ts`.
+
 ### Integration
 
 Fixed timestep, 1/120 s, behind a variable-rate `requestAnimationFrame`:
@@ -424,6 +459,10 @@ not a light-mode subject.
   `#7500C0` and `#460073` in support. Neutrals carry 60–70% of every view.
 - Sentence case everywhere, text left-aligned, square corners (`border-radius: 0`
   is set globally).
+- The question panel is a bar along the bottom at every size, so the descent gets
+  the full width of the window above it. Multiple choice options go two-up once
+  there is room, which costs two rows of height instead of four — every row the
+  panel does not use is water the player can see.
 - Graphik first, so anyone on an Accenture device with it licensed and installed
   gets the real brand font. Everyone else falls to **Plus Jakarta Sans**, the
   executive fallback the guidance names for dense internal tools, and offline to

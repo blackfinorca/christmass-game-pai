@@ -61,7 +61,7 @@ export class ParticleSystem {
       x: (this.rand() - 0.5) * 60,
       y,
       vy: 0.12 + this.rand() * 0.38,
-      r: 0.03 + layer * 0.13,
+      r: 0.014 + layer * 0.055,
       layer,
       seed: this.rand() * 1000,
     };

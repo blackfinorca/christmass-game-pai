@@ -116,17 +116,17 @@ export default function Game({ player, tiers, seabed, week, mode, tune = false }
     const measure = () => {
       const r = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      const isColumn = r.height > vh * 0.85;
-      // On a phone the controls sit over the top of the visible band, so the
-      // probe is centred below them rather than behind them.
+      // On a narrow screen the sound and leave controls sit over the top of the
+      // scene, so the probe is centred below them rather than behind them. On a
+      // wide one they tuck into a corner with room to spare, and reserving the
+      // whole strip would throw away eighty pixels of water for nothing.
+      const crowded = window.innerWidth < 640;
       const controlsBottom = controlsRef.current?.getBoundingClientRect().bottom ?? 0;
-      const next = isColumn
-        ? { left: Math.round(r.right), top: 0, bottom: 0 }
-        : {
-            left: 0,
-            top: Math.round(controlsBottom),
-            bottom: Math.round(Math.max(0, vh - r.top)),
-          };
+      const next = {
+        left: 0,
+        top: crowded ? Math.round(controlsBottom) : 0,
+        bottom: Math.round(Math.max(0, vh - r.top)),
+      };
       setInsets((prev) =>
         prev.left === next.left && prev.top === next.top && prev.bottom === next.bottom
           ? prev
@@ -393,13 +393,14 @@ export default function Game({ player, tiers, seabed, week, mode, tune = false }
         </Link>
       </div>
 
-      {/* The panel. Bottom sheet on a phone, left column on a laptop. */}
-      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end lg:block">
+      {/* The panel sits along the bottom at every size, so the descent always
+          has the full width of the window above it. */}
+      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end">
         <div
           ref={panelRef}
-          className="pointer-events-auto w-full border-t border-line bg-acc-black/92 backdrop-blur-md lg:h-full lg:max-w-[27rem] lg:border-t-0 lg:border-r lg:bg-acc-black/88"
+          className="pointer-events-auto w-full border-t border-line bg-acc-black/92 backdrop-blur-md"
         >
-          <div className="flex h-full max-h-[66dvh] flex-col overflow-y-auto lg:max-h-none">
+          <div className="mx-auto flex max-h-[66dvh] w-full max-w-5xl flex-col overflow-y-auto lg:max-h-[54dvh]">
             {/* Progress strip */}
             <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
               <div>
@@ -518,7 +519,7 @@ function QuestionPanel({
         <div ref={timerBar} className="timer-fill" />
       </div>
 
-      <div className="flex-1 px-5 py-5">
+      <div className="flex-1 px-5 py-4">
         <div className="reveal mb-3 flex items-center gap-3">
           <span className="eyebrow">{question.category}</span>
           <span className="h-px flex-1 bg-line" />
@@ -527,12 +528,15 @@ function QuestionPanel({
           </span>
         </div>
 
-        <h1 className="reveal reveal-1 mb-5 text-xl leading-snug font-semibold text-balance">
+        <h1 className="reveal reveal-1 mb-4 text-xl leading-snug font-semibold text-balance">
           {question.question}
         </h1>
 
         {question.type === 'mc' ? (
-          <div className="flex flex-col gap-2">
+          // Two columns once there is room, so four options cost two rows of
+          // height rather than four. The panel is a bottom bar now: every row
+          // it does not use is water the player can see.
+          <div className="grid gap-2 sm:grid-cols-2">
             {question.options.map((opt, i) => (
               <button
                 key={opt}
@@ -546,7 +550,7 @@ function QuestionPanel({
                 <span className="flex-1">{opt}</span>
               </button>
             ))}
-            <p className="mt-2 text-xs text-acc-gray">
+            <p className="mt-1 text-xs text-acc-gray sm:col-span-2">
               Press A to D, or 1 to 4. Faster answers score a bigger speed bonus.
             </p>
           </div>
@@ -605,7 +609,7 @@ function RevealPanel({
   last: boolean;
 }) {
   return (
-    <div className="flex flex-1 flex-col px-5 py-5">
+    <div className="flex flex-1 flex-col px-5 py-4">
       <div className="reveal mb-4 flex items-start justify-between gap-4">
         <div>
           <div
@@ -636,25 +640,31 @@ function RevealPanel({
         </div>
       </div>
 
-      <div className="reveal reveal-1 accent-edge mb-4 bg-surface-raised px-4 py-3">
-        <div className="eyebrow mb-1">Answer</div>
-        <p className="text-sm text-acc-white">{result.correctAnswer}</p>
+      {/* Two columns once there is room: the answer on the left, what it
+          teaches on the right. Half the height of a stack, which matters when
+          the panel is a bottom bar. */}
+      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
+        <div className="reveal reveal-1 accent-edge bg-surface-raised px-4 py-3">
+          <div className="eyebrow mb-1">Answer</div>
+          <p className="text-sm text-acc-white">{result.correctAnswer}</p>
+        </div>
+
+        <div>
+          <p className="reveal reveal-2 mb-2 text-[0.9375rem] leading-relaxed text-acc-gray-mid">
+            {result.explanation}
+          </p>
+          <a
+            href={result.source}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="reveal reveal-3 inline-block w-fit text-xs text-acc-purple-light underline underline-offset-4 hover:text-acc-white"
+          >
+            Where this comes from
+          </a>
+        </div>
       </div>
 
-      <p className="reveal reveal-2 mb-4 text-[0.9375rem] leading-relaxed text-acc-gray-mid">
-        {result.explanation}
-      </p>
-
-      <a
-        href={result.source}
-        target="_blank"
-        rel="noreferrer noopener"
-        className="reveal reveal-3 mb-6 inline-block w-fit text-xs text-acc-purple-light underline underline-offset-4 hover:text-acc-white"
-      >
-        Where this comes from
-      </a>
-
-      <div className="reveal reveal-4 mt-auto flex items-center gap-3 pt-2">
+      <div className="reveal reveal-4 mt-4 flex items-center gap-3">
         <button type="button" className="btn" onClick={onNext} autoFocus>
           {last ? 'See your descent' : 'Next question'}
         </button>
@@ -678,13 +688,13 @@ function DonePanel({
   onCopy: () => void;
 }) {
   return (
-    <div className="flex flex-1 flex-col px-5 py-5">
+    <div className="flex flex-1 flex-col px-5 py-4">
       <div className="reveal mb-1 eyebrow">Week {summary.week}</div>
-      <h1 className="reveal reveal-1 mb-5 text-2xl font-semibold">
+      <h1 className="reveal reveal-1 mb-4 text-2xl font-semibold">
         {summary.mode === 'scored' ? 'Your descent is logged' : 'Practice run complete'}
       </h1>
 
-      <div className="reveal reveal-2 mb-5 grid grid-cols-2 gap-px bg-line">
+      <div className="reveal reveal-2 mb-4 grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
         <Stat label="Score" value={summary.score.toLocaleString()} accent />
         <Stat label="Depth reached" value={`${summary.depth.toFixed(1)} m`} />
         <Stat label="Deepest tier" value={summary.tier} />
@@ -698,23 +708,25 @@ function DonePanel({
         />
       </div>
 
-      <div className="reveal reveal-3 mb-5">
-        <div className="eyebrow mb-2">Share, without giving the answers away</div>
-        <pre className="mb-2 overflow-x-auto border border-line bg-surface-raised p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-acc-gray-mid">
-          {shareText}
-        </pre>
-        <button type="button" className="btn btn-ghost" onClick={onCopy}>
-          {copied ? 'Copied' : 'Copy share text'}
-        </button>
-      </div>
+      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="reveal reveal-3">
+          <div className="eyebrow mb-2">Share, without giving the answers away</div>
+          <pre className="mb-2 overflow-x-auto border border-line bg-surface-raised p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-acc-gray-mid">
+            {shareText}
+          </pre>
+          <button type="button" className="btn btn-ghost" onClick={onCopy}>
+            {copied ? 'Copied' : 'Copy share text'}
+          </button>
+        </div>
 
-      <div className="reveal reveal-4 mt-auto flex flex-wrap gap-3 pt-2">
-        <Link href={`/leaderboard?week=${summary.week}`} className="btn">
-          See the leaderboards
-        </Link>
-        <Link href="/" className="btn btn-ghost">
-          Back to the start
-        </Link>
+        <div className="reveal reveal-4 flex flex-wrap content-start gap-3">
+          <Link href={`/leaderboard?week=${summary.week}`} className="btn">
+            See the leaderboards
+          </Link>
+          <Link href="/" className="btn btn-ghost">
+            Back to the start
+          </Link>
+        </div>
       </div>
     </div>
   );

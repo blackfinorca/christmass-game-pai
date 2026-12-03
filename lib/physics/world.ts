@@ -18,6 +18,7 @@
  */
 
 import * as C from './constants';
+import { Creatures } from './creatures';
 import { ParticleSystem } from './particles';
 import { Probe, type ProbeState, currentAt } from './probe';
 import { Tether } from './tether';
@@ -101,6 +102,7 @@ export class World {
   probe: Probe;
   tether: Tether;
   particles: ParticleSystem;
+  creatures: Creatures;
 
   time = 0;
   /** Simulation steps run since construction. Useful when checking the loop. */
@@ -118,6 +120,10 @@ export class World {
   /** Half the visible height in metres. Set by the renderer so particles only
    *  ever exist where they can be seen. */
   viewHalfHeightM = 45;
+  /** Half the strip that is genuinely on screen, metres. Creatures live here. */
+  creatureBandY = 8;
+  /** Half the visible width in metres, so they can enter from the sides. */
+  creatureBandX = 20;
 
   readonly events: WorldEvent[] = [];
 
@@ -128,6 +134,7 @@ export class World {
     this.probe = new Probe(seabedDepth, tierDepths);
     this.tether = new Tether(0, 0);
     this.particles = new ParticleSystem(0);
+    this.creatures = new Creatures();
     this.prev = { ...this.probe.state };
   }
 
@@ -186,6 +193,7 @@ export class World {
     this.cameraVel.v = 0;
     this.tether.reset(this.probe.state.x, depth - C.PROBE_LENGTH * 0.5);
     this.particles.reseed(depth);
+    this.creatures.reset();
   }
 
   /** One fixed simulation step: probe, then tether, then particles, then camera. */
@@ -211,6 +219,11 @@ export class World {
     const rate = 14 + Math.abs(throttle) * 190;
     this.particles.emit(dt, rate, nozzleX, nozzleY, s.vx, s.vy);
     this.particles.step(dt, this.time, this.cameraY, this.viewHalfHeightM);
+    this.creatures.step(dt, this.time, this.cameraY, this.creatureBandY, this.creatureBandX, {
+      x: s.x,
+      y: s.y,
+      vy: s.vy,
+    });
 
     // Camera: follow the probe, looking ahead in the direction of travel.
     const lead = Math.max(
