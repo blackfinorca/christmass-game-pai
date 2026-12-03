@@ -28,7 +28,16 @@ export type CreatureKind =
   | 'anglerfish'
   | 'robofish'
   | 'submersible'
-  | 'alien';
+  | 'alien'
+  | 'oddity';
+
+/**
+ * The things that have no business being down here. Mostly they sink and
+ * tumble; the cyclist is the exception, and pedals.
+ */
+export type OddityVariant = 'cyclist' | 'trolley' | 'duck' | 'cone' | 'bottle' | 'chair';
+
+const ODDITIES: OddityVariant[] = ['cyclist', 'trolley', 'duck', 'cone', 'bottle', 'chair'];
 
 export interface Creature {
   kind: CreatureKind;
@@ -57,6 +66,8 @@ export interface Creature {
   home: number;
   seed: number;
   age: number;
+  /** Only set when kind is 'oddity'. */
+  variant?: OddityVariant;
 }
 
 interface Spec {
@@ -84,7 +95,7 @@ interface Spec {
 
 export const SPECS: Record<CreatureKind, Spec> = {
   // The common ones, in rough order of how often you should see them.
-  fish: { band: [0, 200], weight: 12, size: [0.26, 0.55], cruise: 1.4, topSpeed: 6, accel: 5.5, drag: 0.5, schools: true },
+  fish: { band: [0, 200], weight: 16, size: [0.26, 0.55], cruise: 1.4, topSpeed: 6, accel: 5.5, drag: 0.5, schools: true },
   jelly: { band: [25, 400], weight: 10, size: [0.35, 0.95], cruise: 0.35, topSpeed: 2.2, accel: 1.4, drag: 0.9, schools: false },
   squid: { band: [110, 400], weight: 13, size: [0.5, 1.1], cruise: 0.7, topSpeed: 7, accel: 3, drag: 0.55, schools: false },
   anglerfish: { band: [230, 400], weight: 11, size: [0.4, 0.8], cruise: 0.3, topSpeed: 3.2, accel: 2.4, drag: 0.8, schools: false },
@@ -92,12 +103,27 @@ export const SPECS: Record<CreatureKind, Spec> = {
   robofish: { band: [0, 400], weight: 7, size: [0.6, 1.0], cruise: 2.1, topSpeed: 4.5, accel: 7, drag: 0.35, schools: false },
   submersible: { band: [30, 400], weight: 3, size: [2.1, 3.2], cruise: 1.5, topSpeed: 3, accel: 1.2, drag: 0.22, schools: false },
   alien: { band: [190, 400], weight: 1.5, size: [1.1, 1.9], cruise: 0.5, topSpeed: 9, accel: 14, drag: 0.6, schools: false },
+  // Litter, and one commuter. Sinks slowly at any depth.
+  oddity: { band: [0, 400], weight: 3, size: [0.7, 1.7], cruise: 0.4, topSpeed: 3, accel: 1.6, drag: 0.7, schools: false },
 };
 
 const KINDS = Object.keys(SPECS) as CreatureKind[];
 
+/**
+ * How many of each may exist at once. Rarity is only rarity if you cannot see
+ * two of them at the same time: a lone cyclist pedalling past is a surprise,
+ * two is a theme, and the joke dies the moment it looks deliberate.
+ */
+const MAX_ALIVE: Partial<Record<CreatureKind, number>> = {
+  oddity: 2,
+  submersible: 1,
+  alien: 1,
+  robofish: 3,
+  anglerfish: 5,
+};
+
 /** Population target. Kept small: these are scenery, not a simulation budget. */
-export const MAX_CREATURES = 30;
+export const MAX_CREATURES = 48;
 
 /** How close the probe has to be, in metres, before anything reacts to it. */
 const STARTLE_RADIUS = 9;
@@ -111,7 +137,12 @@ const W_COHESION = 0.7;
 const W_WANDER = 0.5;
 const W_HOME = 0.9;
 /** How many should be in frame at once. The cap below is just a safety net. */
-const IN_VIEW_TARGET = 13;
+const IN_VIEW_TARGET = 24;
+
+/** A stable per-creature phase offset, so bobbing bodies are not in lockstep. */
+function paint0(seed: number, t: number): number {
+  return t + seed * 0.01;
+}
 
 export class Creatures {
   list: Creature[] = [];
@@ -121,12 +152,24 @@ export class Creatures {
 
   /** Total spawned since the start, so the renderer can tell a rare sighting. */
   seen: Record<CreatureKind, number> = {
-    fish: 0, jelly: 0, squid: 0, anglerfish: 0, robofish: 0, submersible: 0, alien: 0,
+    fish: 0, jelly: 0, squid: 0, anglerfish: 0, robofish: 0, submersible: 0, alien: 0, oddity: 0,
   };
 
   /** Pick a kind that can live at this depth, by weight. */
+  /** How many of a kind are currently alive. */
+  private countOf(kind: CreatureKind): number {
+    let n = 0;
+    for (const c of this.list) if (c.kind === kind) n++;
+    return n;
+  }
+
   private pickKind(depth: number): CreatureKind | null {
-    const eligible = KINDS.filter((k) => depth >= SPECS[k].band[0] && depth <= SPECS[k].band[1]);
+    const eligible = KINDS.filter(
+      (k) =>
+        depth >= SPECS[k].band[0] &&
+        depth <= SPECS[k].band[1] &&
+        this.countOf(k) < (MAX_ALIVE[k] ?? Infinity),
+    );
     if (!eligible.length) return null;
     const total = eligible.reduce((a, k) => a + SPECS[k].weight, 0);
     let r = this.rand() * total;
@@ -142,6 +185,12 @@ export class Creatures {
     const size = spec.size[0] + this.rand() * (spec.size[1] - spec.size[0]);
     const heading = this.rand() < 0.5 ? 0 : Math.PI;
     this.seen[kind] += 1;
+    let variant: OddityVariant | undefined;
+    if (kind === 'oddity') {
+      const hasCyclist = this.list.some((c) => c.variant === 'cyclist');
+      const pool = hasCyclist ? ODDITIES.filter((v) => v !== 'cyclist') : ODDITIES;
+      variant = pool[Math.floor(this.rand() * pool.length)];
+    }
     return {
       kind,
       x,
@@ -159,6 +208,7 @@ export class Creatures {
       home: y,
       seed: this.rand() * 1000,
       age: 0,
+      variant,
     };
   }
 
@@ -225,7 +275,7 @@ export class Creatures {
         // Fish arrive as a school, which is the only way boids reads as boids.
         // Skipped entirely when there is no room for a real one, because a
         // school of two is just two fish and the flocking never shows.
-        const n = 4 + Math.floor(this.rand() * 4);
+        const n = 5 + Math.floor(this.rand() * 6);
         const id = this.schoolSeq++;
         for (let i = 0; i < n && this.list.length < MAX_CREATURES; i++) {
           const f = this.spawn(kind, x + (this.rand() - 0.5) * 2.5, y + (this.rand() - 0.5) * 2, id);
@@ -364,6 +414,18 @@ export class Creatures {
           c.vy += Math.sin(ang) * 5;
         }
         dvy += Math.sin(t * 1.3 + c.seed) * 0.25;
+      } else if (c.kind === 'oddity') {
+        if (c.variant === 'cyclist') {
+          // Pedalling steadily across, entirely unbothered. The joke only works
+          // if he is going somewhere, so he holds a heading and a cadence.
+          dvx += Math.cos(c.heading) * 1.3;
+          dvy += Math.sin(paint0(c.seed, t) * 0.6) * 0.12;
+        } else {
+          // Everything else is litter: it sinks, drifts and tumbles.
+          dvy += 0.5;
+          c.wander += dt * (0.4 + c.seed * 0.002);
+          dvx += Math.cos(c.wander) * 0.25;
+        }
       } else {
         // Anglerfish and anything else: slow, deliberate, with an occasional lunge.
         c.wander += (this.rand() - 0.5) * dt * 1.6;
@@ -413,7 +475,7 @@ export class Creatures {
 
       // ── Facing and animation ───────────────────────────────────────────────
       // Turn toward travel at a finite rate, so nothing pivots instantly.
-      if (speed > 0.05) {
+      if (speed > 0.05 && !(c.kind === 'oddity' && c.variant === 'cyclist')) {
         const want = Math.atan2(c.vy, c.vx);
         let delta = want - c.heading;
         while (delta > Math.PI) delta -= Math.PI * 2;

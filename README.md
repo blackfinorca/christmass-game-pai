@@ -281,6 +281,12 @@ them, one hanging still does not.
 | **Robotic fish** | Rare. Holds a heading precisely, then commits to a new one, with a tail that hinges in two rigid segments on a quantised phase so it reads as a machine imitating a fish. Blinking running lights. |
 | **Crewed submersible** | Rare. Big, slow, unbothered by the probe, crossing well above or below with its lamps on. |
 | **Alien** | Very rare, below 190 m. Hovers, then darts. Nothing else down there moves like it. |
+| **Oddities** | Litter that has no business being down here — a trolley, a traffic cone, a rubber duck, a message in a bottle, an office chair — sinking and tumbling. And, occasionally, a road cyclist, pedalling past entirely unbothered. His cadence comes from the same phase that drives every tail in the scene, so he pedals faster when he is moving faster, and his cranks are half a turn apart because they have to be. |
+
+Rarity is enforced by a cap on how many of a kind may exist at once, not just by
+spawn weight. Rarity is only rarity if you cannot see two at the same time: one
+cyclist is a surprise, two is a theme, and the joke dies the moment it looks
+deliberate. There is never more than one.
 
 Body animation is derived rather than keyframed: a fish's tail beats at a
 frequency proportional to how fast it is actually swimming, and a jellyfish's
@@ -297,6 +303,36 @@ Constants live at the top of `lib/physics/creatures.ts`: `SPECS` for the per-kin
 bands, weights, sizes and swim characteristics, `IN_VIEW_TARGET` for density, and
 the `W_` weights for the boids. Drawing is separate, in
 `components/creatureArt.ts`.
+
+### The reef
+
+The water is not empty and it is not the same all the way down. Scenery is
+**generated, never stored**: every outcrop's kind, position, size and shape is
+derived by hashing its cell index, so the same depth always produces the same
+reef, there is nothing to spawn or cull, and swimming back up puts you in front
+of the same wreck. `lib/physics/scenery.ts` holds no state at all.
+
+Depth decides what grows, with the zones overlapping so no boundary reads as a
+line:
+
+| Depth | What you pass |
+| --- | --- |
+| 0–45 m | Kelp, hard coral, sunlight shafts angling down through the water |
+| 15–100 m | Brain and branching coral, anemones |
+| 40–210 m | Sea fans, flexing side-on to the current |
+| 170–360 m | Broken hulls — ribs showing through the break, a leaning mast |
+| 280–400 m | Hydrothermal vents, smoking into the dark |
+
+Everything grows on a **ledge** jutting in from the side wall. That detail is
+the whole difference between a reef and a set of stickers: coral growing out of
+open water never looks like anything. Props are drawn across three parallax
+layers, each with its own scroll rate, scale and haze, and the haze mixes them
+toward the water colour at that depth — which is what gives the scene distance
+without needing a separate palette per zone.
+
+Anything flexible sways from the same current field that pushes the probe
+around, so the kelp and the sea fans move with the water rather than on a timer
+of their own.
 
 ### Integration
 

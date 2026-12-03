@@ -16,7 +16,10 @@
 import { useEffect, useRef } from 'react';
 import * as C from '@/lib/physics/constants';
 import { drawCreature } from './creatureArt';
+import { drawProp } from './sceneryArt';
+import { LAYER_HAZE, LAYER_PARALLAX, LAYER_SCALE, propsNear } from '@/lib/physics/scenery';
 import { World } from '@/lib/physics/world';
+import { currentAt } from '@/lib/physics/probe';
 import type { Tier } from '@/lib/types';
 
 export interface ScoreEvent {
@@ -491,8 +494,10 @@ export default function DescentScene({
       // Keep the particle band matched to what is actually visible.
       layout();
       world.viewHalfHeightM = Math.max(10, (viewBottom - viewTop) / 2 / s.pxPerM);
-      world.creatureBandY = Math.max(4, (viewBottom - viewTop) / 2 / s.pxPerM);
-      world.creatureBandX = Math.max(6, (w - viewLeft - GAUGE_W) / 2 / s.pxPerM);
+      // Floors only guard against a degenerate band. Set them much above the
+      // real viewport and a phone populates water the player cannot see.
+      world.creatureBandY = Math.max(2.5, (viewBottom - viewTop) / 2 / s.pxPerM);
+      world.creatureBandX = Math.max(3, (w - viewLeft - GAUGE_W) / 2 / s.pxPerM);
       const simEnd = performance.now();
 
       for (const e of world.drainEvents()) eventCb.current?.(e.type, e.strength);
@@ -501,6 +506,26 @@ export default function DescentScene({
       const cam = s.cameraY;
       const toScreenY = (wy: number) => (wy - cam) * pxPerM + cy;
       const toScreenX = (wx: number) => cx + wx * pxPerM;
+
+      // Scenery is projected with a per-layer parallax rate, so the far reef
+      // slides by more slowly than the near one. The rate is still the camera's,
+      // and the camera's rate is the probe's velocity.
+      const drawOneProp = (prop: ReturnType<typeof propsNear>[number]) => {
+        const f = LAYER_PARALLAX[prop.layer];
+        const py = (prop.y - cam) * pxPerM * f + cy;
+        const px = cx + prop.x * pxPerM * f;
+        const scale = pxPerM * LAYER_SCALE[prop.layer];
+        const h = prop.size * scale;
+        if (py < viewTop - h * 2.2 || py > viewBottom + h * 1.2) return;
+        if (px < viewLeft - h * 2 || px > w + h * 2) return;
+        drawProp(ctx, prop, px, py, scale, {
+          water: waterHere,
+          haze: LAYER_HAZE[prop.layer],
+          current: currentAt(prop.y, s.time),
+          time: s.time,
+          lineW,
+        });
+      };
 
       // Camera shake, from acceleration. Scaled down hard so it never nauseates.
       const shake = s.shake;
@@ -518,6 +543,40 @@ export default function DescentScene({
 
       ctx.translate(sx, sy);
 
+      // 1b. Sunlight shafts. Only near the surface, angled, drifting slowly and
+      //     fading out by the time the light has gone. This is most of what
+      //     makes shallow water read as water rather than as a dark field.
+      if (cam < 150) {
+        const strength = Math.max(0, 1 - cam / 150);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const shafts = 9;
+        for (let i = 0; i < shafts; i++) {
+          const phase = i * 1.7;
+          const drift = Math.sin(s.time * 0.09 + phase) * w * 0.06;
+          const baseX = ((i + 0.5) / shafts) * (w - viewLeft) + viewLeft + drift;
+          const topW = w * 0.006 + Math.sin(s.time * 0.13 + phase) * w * 0.0025;
+          const lean = w * 0.07;
+          // Light does not reach the bottom of the frame; fading it out well
+          // before then is what stops a shaft reading as a searchlight.
+          const reach = viewTop + (viewBottom - viewTop) * 0.8;
+          const g = ctx.createLinearGradient(baseX, viewTop, baseX + lean, reach);
+          const a0 = 0.014 * strength * (0.6 + Math.sin(s.time * 0.21 + phase) * 0.4);
+          g.addColorStop(0, `rgba(176,214,226,${a0})`);
+          g.addColorStop(0.45, `rgba(150,196,214,${a0 * 0.35})`);
+          g.addColorStop(1, 'rgba(150,196,214,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(baseX - topW, viewTop);
+          ctx.lineTo(baseX + topW, viewTop);
+          ctx.lineTo(baseX + lean + topW * 2.4, reach);
+          ctx.lineTo(baseX + lean - topW * 2.4, reach);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // 2-3. Parallax walls. Their scroll rate is the camera's rate times the
       //      layer factor, and the camera's rate is the probe's velocity.
       // Far layer is hazier and lighter than the water (light scatters between
@@ -529,7 +588,19 @@ export default function DescentScene({
       // 4. Tier boundaries and seabed.
       drawTiers(cam, pxPerM);
 
-      // 5. Marine snow, behind the probe.
+      // 5. Scenery. Generated from the depth, so the same reef is always in the
+      //    same place. Far layers first; the near layer is drawn last of all.
+      const spanM = (viewBottom - viewTop) / 2 / pxPerM + 14;
+      const widthM = (w - viewLeft - GAUGE_W) / 2 / pxPerM;
+      const props = propsNear(cam, spanM, widthM);
+      const nearProps: typeof props = [];
+      const waterHere = waterColour(cam);
+      for (const prop of props) {
+        if (prop.layer === 2) { nearProps.push(prop); continue; }
+        drawOneProp(prop);
+      }
+
+      // 6. Marine snow, behind the probe.
       const snow = world.particles.snow;
       for (const p of snow) {
         if (p.layer > 0.72) continue;
@@ -540,7 +611,7 @@ export default function DescentScene({
         ctx.fillRect(toScreenX(p.x) - r, y - r, r * 2, r * 2);
       }
 
-      // 6. Creatures. Behind the probe, lit a little when its lamp is on them.
+      // 7. Creatures. Behind the probe, lit a little when its lamp is on them.
       let drawn = 0;
       for (const cr of world.creatures.list) {
         const y = toScreenY(cr.y);
@@ -559,7 +630,7 @@ export default function DescentScene({
       }
       perf.creaturesDrawn = drawn;
 
-      // 7. Tether.
+      // 8. Tether.
       const nodes = world.tether.nodes;
       ctx.beginPath();
       ctx.moveTo(toScreenX(nodes[0].x), toScreenY(nodes[0].y));
@@ -573,10 +644,10 @@ export default function DescentScene({
       ctx.lineWidth = Math.max(0.5, lineW * 0.6);
       ctx.stroke();
 
-      // 8. Probe.
+      // 9. Probe.
       drawProbe(toScreenX(s.x), toScreenY(s.y), s.pitch, pxPerM, s.throttle);
 
-      // 9. Bubbles.
+      // 10. Bubbles.
       for (const b of world.particles.bubbles) {
         const y = toScreenY(b.y);
         if (y < -20 || y > h + 20) continue;
@@ -593,7 +664,10 @@ export default function DescentScene({
         }
       }
 
-      // 10. Foreground snow, larger and dimmer, for depth.
+      // 11. Scenery that is nearer than the probe, drawn over it.
+      for (const prop of nearProps) drawOneProp(prop);
+
+      // 12. Foreground snow, larger and dimmer, for depth.
       for (const p of snow) {
         if (p.layer <= 0.72) continue;
         const y = toScreenY(p.y);
@@ -605,7 +679,7 @@ export default function DescentScene({
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 11. Vignette, and surface light when shallow.
+      // 13. Vignette, and surface light when shallow.
       if (cam < 90) {
         const surf = ctx.createLinearGradient(0, 0, 0, h * 0.45);
         const k = Math.max(0, 1 - cam / 90);
@@ -621,7 +695,7 @@ export default function DescentScene({
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, w, h);
 
-      // 12. Gauge.
+      // 14. Gauge.
       drawGauge(s.depth, s.target, s.maxDepth);
 
       // Rolling averages, cheap exponential smoothing.
