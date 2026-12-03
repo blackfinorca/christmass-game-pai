@@ -14,3 +14,7 @@ next-env.d.ts
 AGENTS.md
 
 .vercel
+# The Vercel CLI adds `.env*`, which would also hide .env.example — the one env
+# file that is meant to be in the repository.
+.env*
+!.env.example
