@@ -7,3 +7,8 @@ node_modules
 next-env.d.ts
 .physics-build
 *.log
+
+# Next.js rewrites this on every dev and build. It holds instructions aimed at
+# AI coding agents, which nobody on this project wrote and which do not belong
+# in the repository. Ignored rather than deleted, because Next recreates it.
+AGENTS.md

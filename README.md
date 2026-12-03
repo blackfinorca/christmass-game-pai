@@ -472,10 +472,9 @@ Nothing else applied: no `middleware.ts` to rename to `proxy.ts`, no `params` or
 
 One surprise worth knowing about: **Next 16 writes an `AGENTS.md` into the repo
 root** on `next dev` and `next build`, containing instructions aimed at AI coding
-agents. Nobody here wrote it. It is committed only because Next recreates it on
-every build, so ignoring it would leave the tree permanently dirty instead. If
-you would rather not carry a dependency's agent instructions in the repo, add
-`AGENTS.md` to `.gitignore` and accept the untracked file.
+agents. Nobody here wrote it, so it is in `.gitignore` and not tracked. Next will
+recreate the file on your first build; git will ignore it and the tree stays
+clean. Deleting it is pointless — it comes straight back.
 
 ## Accessibility
 
