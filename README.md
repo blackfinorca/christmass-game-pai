@@ -20,6 +20,14 @@ npm run dev
 Open <http://localhost:3000>. With no `DATABASE_URL` set it uses a file-backed
 store at `.data/deep-tier.json`, so it plays end to end on the first click.
 
+> **Careful: `vercel link` points local development at the production database.**
+> Installing the Neon integration writes the real `DATABASE_URL` into
+> `.env.local`, so from that moment `npm run dev` reads and writes the live
+> leaderboard — every practice round you play locally becomes a row in
+> production. The file store exists precisely so local work stays local. To get
+> that back, comment out `DATABASE_URL` in `.env.local`, or point it at a Neon
+> dev branch. Leave it as it is only when you actually mean to touch live data.
+
 Optional, to open on a populated leaderboard rather than an empty table:
 
 ```powershell
