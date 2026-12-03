@@ -16,6 +16,7 @@
 
 import type { Creature } from '@/lib/physics/creatures';
 import { drawOddity } from './oddityArt';
+import { drawCrab, drawOctopus, drawShark } from './bigCreatureArt';
 
 /** Keeps small animals from collapsing to a sub-pixel smudge when zoomed out. */
 const MIN_LENGTH_PX = 9;
@@ -37,7 +38,10 @@ export function drawCreature(
   // Face along the heading, then mirror about the long axis if that would have
   // left the animal belly-up. Rotating by heading - PI instead would point a
   // left-swimming fish to the right, which is worse than upside down.
-  if (c.kind === 'oddity' && c.variant === 'cyclist') {
+  if (c.kind === 'crab') {
+    // Side-on, feet down, always. A crab banking into a turn is not a crab.
+    if (Math.cos(c.heading) < 0) ctx.scale(-1, 1);
+  } else if (c.kind === 'oddity' && c.variant === 'cyclist') {
     // Upright, always. A cyclist pitching nose-down with his heading would be
     // a different joke entirely.
     if (Math.cos(c.heading) < 0) ctx.scale(-1, 1);
@@ -57,6 +61,9 @@ export function drawCreature(
     case 'submersible': drawSubmersible(ctx, c, L, lit); break;
     case 'alien': drawAlien(ctx, c, L, lit); break;
     case 'oddity': drawOddity(ctx, c, L, lit); break;
+    case 'shark': drawShark(ctx, c, L, lit); break;
+    case 'octopus': drawOctopus(ctx, c, L, lit); break;
+    case 'crab': drawCrab(ctx, c, L, lit); break;
   }
 
   ctx.restore();

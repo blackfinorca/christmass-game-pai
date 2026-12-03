@@ -179,7 +179,9 @@ export function propsNear(cameraY: number, halfSpanM: number, halfWidthM: number
 }
 
 /** Parallax rate per layer. Far scenery slides by more slowly. */
-export const LAYER_PARALLAX = [0.72, 0.88, 1] as const;
+export const LAYER_PARALLAX = [0.5, 0.78, 1] as const;
+/** The slowest layer. Generation has to reach further to fill the screen with it. */
+export const MIN_PARALLAX = 0.5;
 /** Scale multiplier per layer, so near things read as near. */
 export const LAYER_SCALE = [0.72, 0.95, 1.3] as const;
 /** How much the water washes each layer out. */

@@ -26,8 +26,14 @@ for (const file of ['.env.local', '.env']) {
   } catch {}
 }
 
-if (!process.env.DATABASE_URL) {
-  console.error('DATABASE_URL is not set. Add it to .env.local, or run `vercel env pull .env.local`.');
+// Either will do. Local development deliberately comments out DATABASE_URL so
+// `npm run dev` uses the file store instead of the live leaderboard, and
+// migrations must still be able to reach the database when it does.
+if (!process.env.DATABASE_URL && !process.env.DATABASE_URL_UNPOOLED) {
+  console.error(
+    'Neither DATABASE_URL nor DATABASE_URL_UNPOOLED is set. Add one to .env.local, ' +
+      'or run `vercel env pull .env.local`.',
+  );
   process.exit(1);
 }
 

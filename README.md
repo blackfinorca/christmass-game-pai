@@ -288,11 +288,18 @@ them, one hanging still does not.
 | **Anglerfish** | Deep only, below 230 m. Slow and deliberate, with a lure on a stalk that is the one purple thing on the animal. |
 | **Robotic fish** | Rare. Holds a heading precisely, then commits to a new one, with a tail that hinges in two rigid segments on a quantised phase so it reads as a machine imitating a fish. Blinking running lights. |
 | **Crewed submersible** | Rare. Big, slow, unbothered by the probe, crossing well above or below with its lamps on. |
+| **Shark** | Big and unhurried, with a long patrol and the occasional surge. Its body wave has far less amplitude at the head than a fish's, which is most of what makes a large animal look heavy rather than like a scaled-up small one. It never flees. |
+| **Octopus** | Jets in bursts, then hangs with its arms splayed and sinks. The splay is read straight off the same timer that applied the jet. |
+| **Crab** | Always side-on, always on the rock. It holds both its depth and the outer edge where the ledges are, because a crab hanging in mid-water is the one thing that gives it away. Legs step in two alternating sets at the swim phase. |
 | **Alien** | Very rare, below 190 m. Hovers, then darts. Nothing else down there moves like it. |
 | **Oddities** | Litter that has no business being down here — a trolley, a traffic cone, a rubber duck, a message in a bottle, an office chair — sinking and tumbling. And, occasionally, a road cyclist, pedalling past entirely unbothered. His cadence comes from the same phase that drives every tail in the scene, so he pedals faster when he is moving faster, and his cranks are half a turn apart because they have to be. |
 
-Rarity is enforced by a cap on how many of a kind may exist at once, not just by
-spawn weight. Rarity is only rarity if you cannot see two at the same time: one
+Population is capped per kind, not only weighted. Schools arrive several animals
+at a time and will otherwise fill the cap on their own, evicting every solitary
+animal until the water contains nothing but fish — so fish have a ceiling that
+leaves room for everything else.
+
+Rarity is enforced by the same cap. Rarity is only rarity if you cannot see two at the same time: one
 cyclist is a surprise, two is a theme, and the joke dies the moment it looks
 deliberate. There is never more than one.
 
@@ -337,6 +344,15 @@ open water never looks like anything. Props are drawn across three parallax
 layers, each with its own scroll rate, scale and haze, and the haze mixes them
 toward the water colour at that depth — which is what gives the scene distance
 without needing a separate palette per zone.
+
+Parallax has a trap in it worth knowing about. A far layer's apparent position
+is compressed toward the centre of the screen: at a rate of 0.5, a prop one
+screen-height away is drawn only half a screen away. Generate the same span for
+every layer and the far ones fill just the middle of the frame and snap into
+existence at that boundary — rocks appearing out of nowhere, mid-screen.
+Generation therefore reaches further by exactly the amount the slowest layer
+compresses by, and props fade over the last stretch before the cull so nothing
+ever blinks on or off.
 
 Anything flexible sways from the same current field that pushes the probe
 around, so the kelp and the sea fans move with the water rather than on a timer

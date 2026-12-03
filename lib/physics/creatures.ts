@@ -29,7 +29,10 @@ export type CreatureKind =
   | 'robofish'
   | 'submersible'
   | 'alien'
-  | 'oddity';
+  | 'oddity'
+  | 'shark'
+  | 'octopus'
+  | 'crab';
 
 /**
  * The things that have no business being down here. Mostly they sink and
@@ -95,13 +98,19 @@ interface Spec {
 
 export const SPECS: Record<CreatureKind, Spec> = {
   // The common ones, in rough order of how often you should see them.
-  fish: { band: [0, 200], weight: 16, size: [0.26, 0.55], cruise: 1.4, topSpeed: 6, accel: 5.5, drag: 0.5, schools: true },
+  fish: { band: [0, 230], weight: 30, size: [0.26, 0.55], cruise: 1.4, topSpeed: 6, accel: 5.5, drag: 0.5, schools: true },
   jelly: { band: [25, 400], weight: 10, size: [0.35, 0.95], cruise: 0.35, topSpeed: 2.2, accel: 1.4, drag: 0.9, schools: false },
   squid: { band: [110, 400], weight: 13, size: [0.5, 1.1], cruise: 0.7, topSpeed: 7, accel: 3, drag: 0.55, schools: false },
   anglerfish: { band: [230, 400], weight: 11, size: [0.4, 0.8], cruise: 0.3, topSpeed: 3.2, accel: 2.4, drag: 0.8, schools: false },
   // The rare ones.
   robofish: { band: [0, 400], weight: 7, size: [0.6, 1.0], cruise: 2.1, topSpeed: 4.5, accel: 7, drag: 0.35, schools: false },
   submersible: { band: [30, 400], weight: 3, size: [2.1, 3.2], cruise: 1.5, topSpeed: 3, accel: 1.2, drag: 0.22, schools: false },
+  // Big, unhurried, and the only thing down here that nothing else flees from.
+  shark: { band: [0, 260], weight: 4, size: [2.2, 3.6], cruise: 2.2, topSpeed: 9, accel: 4, drag: 0.28, schools: false },
+  // Jets like a squid but splays its arms, and prefers to be near the rock.
+  octopus: { band: [40, 340], weight: 7, size: [0.8, 1.6], cruise: 0.5, topSpeed: 6, accel: 3, drag: 0.75, schools: false },
+  // Scuttles sideways along the ledges. Never swims anywhere.
+  crab: { band: [10, 400], weight: 9, size: [0.3, 0.7], cruise: 0.5, topSpeed: 2.4, accel: 6, drag: 1.4, schools: false },
   alien: { band: [190, 400], weight: 1.5, size: [1.1, 1.9], cruise: 0.5, topSpeed: 9, accel: 14, drag: 0.6, schools: false },
   // Litter, and one commuter. Sinks slowly at any depth.
   oddity: { band: [0, 400], weight: 3, size: [0.7, 1.7], cruise: 0.4, topSpeed: 3, accel: 1.6, drag: 0.7, schools: false },
@@ -115,6 +124,11 @@ const KINDS = Object.keys(SPECS) as CreatureKind[];
  * two is a theme, and the joke dies the moment it looks deliberate.
  */
 const MAX_ALIVE: Partial<Record<CreatureKind, number>> = {
+  // Schools arrive several at a time and will otherwise fill the cap on their
+  // own, evicting every solitary animal and leaving nothing but fish.
+  fish: 48,
+  shark: 2,
+  crab: 5,
   oddity: 2,
   submersible: 1,
   alien: 1,
@@ -123,7 +137,7 @@ const MAX_ALIVE: Partial<Record<CreatureKind, number>> = {
 };
 
 /** Population target. Kept small: these are scenery, not a simulation budget. */
-export const MAX_CREATURES = 48;
+export const MAX_CREATURES = 80;
 
 /** How close the probe has to be, in metres, before anything reacts to it. */
 const STARTLE_RADIUS = 9;
@@ -137,7 +151,7 @@ const W_COHESION = 0.7;
 const W_WANDER = 0.5;
 const W_HOME = 0.9;
 /** How many should be in frame at once. The cap below is just a safety net. */
-const IN_VIEW_TARGET = 24;
+const IN_VIEW_TARGET = 44;
 
 /** A stable per-creature phase offset, so bobbing bodies are not in lockstep. */
 function paint0(seed: number, t: number): number {
@@ -152,7 +166,8 @@ export class Creatures {
 
   /** Total spawned since the start, so the renderer can tell a rare sighting. */
   seen: Record<CreatureKind, number> = {
-    fish: 0, jelly: 0, squid: 0, anglerfish: 0, robofish: 0, submersible: 0, alien: 0, oddity: 0,
+      fish: 0, jelly: 0, squid: 0, anglerfish: 0, robofish: 0, submersible: 0, alien: 0, oddity: 0,
+    shark: 0, octopus: 0, crab: 0,
   };
 
   /** Pick a kind that can live at this depth, by weight. */
@@ -255,7 +270,7 @@ export class Creatures {
         // animals are furthest out of frame. Without this the cap fills with
         // drifters and a school never gets four slots, so the flocking that
         // makes fish look like fish simply never appears.
-        while (MAX_CREATURES - this.list.length < 5) {
+        while (MAX_CREATURES - this.list.length < 7) {
           let worst = -1;
           let worstD = -1;
           for (let i = 0; i < this.list.length; i++) {
@@ -271,11 +286,11 @@ export class Creatures {
         }
       }
 
-      if (spec.schools && MAX_CREATURES - this.list.length >= 4) {
+      if (spec.schools && MAX_CREATURES - this.list.length >= 6) {
         // Fish arrive as a school, which is the only way boids reads as boids.
         // Skipped entirely when there is no room for a real one, because a
         // school of two is just two fish and the flocking never shows.
-        const n = 5 + Math.floor(this.rand() * 6);
+        const n = 7 + Math.floor(this.rand() * 7);
         const id = this.schoolSeq++;
         for (let i = 0; i < n && this.list.length < MAX_CREATURES; i++) {
           const f = this.spawn(kind, x + (this.rand() - 0.5) * 2.5, y + (this.rand() - 0.5) * 2, id);
@@ -414,6 +429,44 @@ export class Creatures {
           c.vy += Math.sin(ang) * 5;
         }
         dvy += Math.sin(t * 1.3 + c.seed) * 0.25;
+      } else if (c.kind === 'shark') {
+        // Long, unhurried patrol with the occasional surge. It never flees, so
+        // the startle term below is zeroed out for it.
+        c.flee = 0;
+        c.pulse -= dt;
+        if (c.pulse <= 0) {
+          c.pulse = 5 + this.rand() * 7;
+          c.wander = (this.rand() - 0.5) * 0.5 + (this.rand() < 0.5 ? 0 : Math.PI);
+        }
+        const surge = Math.sin(t * 0.4 + c.seed) > 0.86 ? 2.4 : 1;
+        dvx += Math.cos(c.wander) * spec.cruise * surge;
+        dvy += Math.sin(c.wander) * spec.cruise * 0.35;
+      } else if (c.kind === 'octopus') {
+        // Jets in bursts like a squid, then hangs with its arms out and sinks.
+        c.pulse -= dt * (1 + c.flee * 3);
+        if (c.pulse <= 0) {
+          c.pulse = 3 + this.rand() * 3.5;
+          const ang = c.heading + (this.rand() - 0.5) * 0.8;
+          const kick = 4.5 * (1 + c.flee * 1.5);
+          c.vx += Math.cos(ang) * kick;
+          c.vy += Math.sin(ang) * kick;
+        }
+        dvy += 0.45;
+      } else if (c.kind === 'crab') {
+        // Sideways along the rock, in short scuttles, and it stays down there.
+        c.pulse -= dt;
+        if (c.pulse <= 0) {
+          c.pulse = 1.2 + this.rand() * 2.6;
+          c.wander = this.rand() < 0.5 ? 0 : Math.PI;
+        }
+        const scuttling = c.pulse > 1.4 || c.flee > 0.2;
+        dvx += Math.cos(c.wander) * (scuttling ? spec.cruise * 2.4 : 0.05);
+        // Hugs its ledge: it would rather be on rock than in open water, which
+        // means holding both its depth and the outer edge where the rock is. A
+        // crab hanging in mid-water is the one thing that gives it away.
+        dvy += (c.home - c.y) * 2.2;
+        const wantAbsX = bandX * 0.85;
+        dvx += Math.sign(c.x || 1) * (wantAbsX - Math.abs(c.x)) * 0.6;
       } else if (c.kind === 'oddity') {
         if (c.variant === 'cyclist') {
           // Pedalling steadily across, entirely unbothered. The joke only works
@@ -475,7 +528,9 @@ export class Creatures {
 
       // ── Facing and animation ───────────────────────────────────────────────
       // Turn toward travel at a finite rate, so nothing pivots instantly.
-      if (speed > 0.05 && !(c.kind === 'oddity' && c.variant === 'cyclist')) {
+      const fixedFacing =
+        c.kind === 'crab' || (c.kind === 'oddity' && c.variant === 'cyclist');
+      if (speed > 0.05 && !fixedFacing) {
         const want = Math.atan2(c.vy, c.vx);
         let delta = want - c.heading;
         while (delta > Math.PI) delta -= Math.PI * 2;

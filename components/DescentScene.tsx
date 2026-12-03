@@ -17,7 +17,7 @@ import { useEffect, useRef } from 'react';
 import * as C from '@/lib/physics/constants';
 import { drawCreature } from './creatureArt';
 import { drawProp } from './sceneryArt';
-import { LAYER_HAZE, LAYER_PARALLAX, LAYER_SCALE, propsNear } from '@/lib/physics/scenery';
+import { LAYER_HAZE, LAYER_PARALLAX, LAYER_SCALE, MIN_PARALLAX, propsNear } from '@/lib/physics/scenery';
 import { World } from '@/lib/physics/world';
 import { currentAt } from '@/lib/physics/probe';
 import type { Tier } from '@/lib/types';
@@ -516,8 +516,23 @@ export default function DescentScene({
         const px = cx + prop.x * pxPerM * f;
         const scale = pxPerM * LAYER_SCALE[prop.layer];
         const h = prop.size * scale;
-        if (py < viewTop - h * 2.2 || py > viewBottom + h * 1.2) return;
-        if (px < viewLeft - h * 2 || px > w + h * 2) return;
+        const marginY = h * 2.4 + 90;
+        const marginX = h * 2 + 90;
+        if (py < viewTop - marginY || py > viewBottom + marginY) return;
+        if (px < viewLeft - marginX || px > w + marginX) return;
+
+        // Fade over the last stretch before the cull, so nothing ever blinks on
+        // or off even when the generation boundary is reached.
+        const fadeY = Math.min(
+          1,
+          Math.min(py - (viewTop - marginY), viewBottom + marginY - py) / 120,
+        );
+        const fadeX = Math.min(1, Math.min(px - (viewLeft - marginX), w + marginX - px) / 120);
+        const fade = Math.max(0, Math.min(fadeY, fadeX));
+        if (fade <= 0.01) return;
+
+        const prevAlpha = ctx.globalAlpha;
+        ctx.globalAlpha = prevAlpha * fade;
         drawProp(ctx, prop, px, py, scale, {
           water: waterHere,
           haze: LAYER_HAZE[prop.layer],
@@ -525,6 +540,7 @@ export default function DescentScene({
           time: s.time,
           lineW,
         });
+        ctx.globalAlpha = prevAlpha;
       };
 
       // Camera shake, from acceleration. Scaled down hard so it never nauseates.
@@ -590,8 +606,17 @@ export default function DescentScene({
 
       // 5. Scenery. Generated from the depth, so the same reef is always in the
       //    same place. Far layers first; the near layer is drawn last of all.
-      const spanM = (viewBottom - viewTop) / 2 / pxPerM + 14;
-      const widthM = (w - viewLeft - GAUGE_W) / 2 / pxPerM;
+      // Parallax compresses a far prop's apparent position toward the centre of
+      // the screen: at a rate of 0.5, a prop generated one screen-height away
+      // is drawn only half a screen away. Generating the same span for every
+      // layer therefore leaves the far ones filling just the middle of the
+      // frame and snapping into existence at that boundary — which is the
+      // rocks appearing out of nowhere. Reach further by exactly the amount the
+      // slowest layer compresses by.
+      const halfH = (viewBottom - viewTop) / 2 / pxPerM;
+      const halfW = (w - viewLeft - GAUGE_W) / 2 / pxPerM;
+      const spanM = halfH / MIN_PARALLAX + 24;
+      const widthM = halfW / MIN_PARALLAX + 8;
       const props = propsNear(cam, spanM, widthM);
       const nearProps: typeof props = [];
       const waterHere = waterColour(cam);
