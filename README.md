@@ -470,6 +470,13 @@ Nothing else applied: no `middleware.ts` to rename to `proxy.ts`, no `params` or
 `next/image`, no parallel routes, no experimental flags. The route handlers take
 `Request` directly, which is unchanged.
 
+One surprise worth knowing about: **Next 16 writes an `AGENTS.md` into the repo
+root** on `next dev` and `next build`, containing instructions aimed at AI coding
+agents. Nobody here wrote it. It is committed only because Next recreates it on
+every build, so ignoring it would leave the tree permanently dirty instead. If
+you would rather not carry a dependency's agent instructions in the repo, add
+`AGENTS.md` to `.gitignore` and accept the untracked file.
+
 ## Accessibility
 
 - Body text is 16px minimum; nothing below it.
