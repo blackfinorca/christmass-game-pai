@@ -1,0 +1,24 @@
+# What must never be uploaded to a deployment.
+#
+# Vercel does not reliably honour .gitignore when the CLI uploads a directory,
+# which is how the local demo leaderboard (.data/deep-tier.json) ended up being
+# served by the first production deployment. .gitignore governs the repository;
+# this file governs the deployment, and they are not the same thing.
+
+# Local store. Production uses Neon; this file is dev-only scratch data and must
+# never masquerade as real scores.
+.data
+
+# Environment files. Vercel injects the real environment itself.
+.env
+.env.*
+!.env.example
+
+# Local-only tooling and build output.
+.git
+.next
+node_modules
+.physics-build
+.claude
+AGENTS.md
+*.log

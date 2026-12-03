@@ -2,11 +2,17 @@
 /**
  * Applies every migration in /migrations in filename order.
  * Requires DATABASE_URL. Run with: npm run migrate
+ *
+ * Uses the pg-compatible `Client` rather than the `neon()` tagged-template
+ * helper. The template helper is for parameterised application queries and has
+ * no method that takes a plain SQL string, which is exactly what a migration
+ * is. `Client` speaks WebSocket; Node 18+ has one built in, so there is no
+ * extra dependency.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { neon } from '@neondatabase/serverless';
+import { Client, neonConfig } from '@neondatabase/serverless';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -25,17 +31,48 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const sql = neon(process.env.DATABASE_URL);
+if (typeof WebSocket === 'undefined') {
+  console.error('No global WebSocket. Node 18 or newer is required to run migrations.');
+  process.exit(1);
+}
+neonConfig.webSocketConstructor = WebSocket;
+
+// Prefer the unpooled connection for DDL: migrations are one session doing
+// schema changes, and a pooler adds nothing but a way for that to go wrong.
+const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+const client = new Client({ connectionString: url });
+await client.connect();
+
 const dir = join(root, 'migrations');
 
-for (const name of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
-  const text = readFileSync(join(dir, name), 'utf8');
-  process.stdout.write(`Applying ${name} ... `);
-  // Statements are separated on semicolons at end of line. Keep migrations simple.
-  for (const stmt of text.split(/;\s*\n/).map((s) => s.trim()).filter((s) => s && !/^--/.test(s.replace(/\n/g, '')))) {
-    await sql.query(stmt);
+try {
+  for (const name of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+    const text = readFileSync(join(dir, name), 'utf8');
+    process.stdout.write(`Applying ${name} ... `);
+    // Statements are separated on semicolons at end of line. Keep migrations simple.
+    //
+    // Whether a chunk is worth running is decided on its code with the `--`
+    // lines stripped, but the chunk is sent whole, comments included. Testing
+    // the raw chunk instead drops every statement that has a comment above it,
+    // which here is the create table — after which every index fails with
+    // "relation runs does not exist".
+    const statements = text
+      .split(/;\s*\n/)
+      .map((chunk) => chunk.trim())
+      .filter((chunk) => {
+        const code = chunk
+          .split('\n')
+          .filter((line) => !line.trim().startsWith('--'))
+          .join('\n')
+          .trim();
+        return code.length > 0;
+      });
+    for (const stmt of statements) {
+      await client.query(stmt);
+    }
+    console.log(`ok (${statements.length} statements)`);
   }
-  console.log('ok');
+  console.log('Migrations complete.');
+} finally {
+  await client.end();
 }
-
-console.log('Migrations complete.');

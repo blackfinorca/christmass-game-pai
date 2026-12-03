@@ -18,3 +18,5 @@ AGENTS.md
 # file that is meant to be in the repository.
 .env*
 !.env.example
+
+.env*
