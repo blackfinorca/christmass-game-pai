@@ -6,10 +6,14 @@ import Descent, { type Insets, type ScoreEvent } from './Descent';
 import PhysicsPanel from './PhysicsPanel';
 import type { World } from '@/lib/physics/world';
 import { api, type Player } from '@/lib/client';
-import { sfx, setSoundEnabled } from '@/lib/audio';
+import { sfx, setSoundEnabled, resumeAudio } from '@/lib/audio';
+import { setMusicEnabled, startMusic, stopMusic } from '@/lib/music';
 import type { PublicQuestion, Rarity, Tier } from '@/lib/types';
 
 const MemoDescent = memo(Descent);
+
+/** Where the player's sound choice is remembered between rounds. */
+const SOUND_KEY = 'deep-tier:sound';
 
 interface StartResponse {
   runId: string;
@@ -91,7 +95,8 @@ export default function Game({ player, tiers, seabed, week, mode, tune = false }
   const [scoreEvent, setScoreEvent] = useState<ScoreEvent | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [typed, setTyped] = useState('');
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true);
+  const [track, setTrack] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const [world, setWorld] = useState<World | null>(null);
@@ -311,10 +316,50 @@ export default function Game({ player, tiers, seabed, week, mode, tune = false }
     if (phase === 'question' && question?.type === 'deep') inputRef.current?.focus();
   }, [phase, question]);
 
+  // ── Music. One of three tracks, chosen at random, looping for the round. ───
+  useEffect(() => {
+    let on = true;
+    try {
+      on = window.localStorage.getItem(SOUND_KEY) !== 'off';
+    } catch {
+      // Private browsing. Default on, as if nothing had been stored.
+    }
+    setSound(on);
+    setSoundEnabled(on);
+    setMusicEnabled(on);
+    if (on) startMusic(setTrack);
+
+    // Browsers refuse to start audio until the page itself has been interacted
+    // with, and a click on the home page does not carry across the navigation.
+    // So the first tap or key press inside the round is what actually opens it.
+    const unlock = () => {
+      if (!on) return;
+      resumeAudio();
+      startMusic(setTrack);
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      stopMusic();
+    };
+  }, []);
+
   const toggleSound = () => {
     const next = !sound;
     setSound(next);
     setSoundEnabled(next);
+    setMusicEnabled(next);
+    if (next) {
+      resumeAudio();
+      startMusic(setTrack);
+    }
+    try {
+      window.localStorage.setItem(SOUND_KEY, next ? 'on' : 'off');
+    } catch {
+      // Private browsing. The choice simply does not outlive the round.
+    }
   };
 
   // ── Share text. Shows progress, never an answer. ───────────────────────────
@@ -382,8 +427,12 @@ export default function Game({ player, tiers, seabed, week, mode, tune = false }
           onClick={toggleSound}
           className="border border-line-strong bg-acc-black/70 px-3 py-1.5 text-xs font-semibold text-acc-gray-mid backdrop-blur-sm hover:border-acc-purple hover:text-acc-white"
           aria-pressed={sound}
+          title={sound && track ? `Now playing: ${track}` : 'Music and sound effects'}
         >
           Sound {sound ? 'on' : 'off'}
+          {sound && track && (
+            <span className="hidden text-acc-gray-mid/70 sm:inline"> · {track}</span>
+          )}
         </button>
         <Link
           href="/"

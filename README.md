@@ -584,8 +584,40 @@ clean. Deleting it is pointless — it comes straight back.
 - The descent canvas is `aria-hidden`; everything it conveys — depth, tier,
   rate — is also live text in the DOM.
 - `prefers-reduced-motion` is honoured by both the CSS and the descent scene.
-- Sound is off by default and synthesised in WebAudio, so a muted player
-  downloads nothing and the audio context is never even created.
+- Sound is on by default and synthesised in WebAudio, so nothing is downloaded
+  for it either way. The choice is remembered per browser under
+  `deep-tier:sound`, and one button mutes music and effects together.
+
+---
+
+## Music
+
+One of three tracks is chosen at random when a round begins and loops until the
+player leaves, so a week of rounds is not a week of the same tune: **Full
+ahead** (a brass march), **Step count** (a minor-key training montage) and
+**Pressure party** (four on the floor). The chosen track is named on the sound
+button.
+
+Nothing is downloaded. Every note is synthesised from oscillators at play time
+by `lib/music.ts`, and it loops with no seam, which a trimmed audio file almost
+never manages. A score is written as note names and beat offsets; bass lines
+and chord pads are derived from the chord of the bar rather than written out.
+
+The brief asked for Star Wars, Rocky and YMCA. Those three are among the most
+actively enforced copyrights in music, and a quiz anyone in ANZ or SEA can open
+on a link is a public performance rather than private listening, so these are
+original pieces written in those three moods. If Accenture holds a licence for
+the real recordings, drop the files in `public/music` and list them in
+`LICENSED_TRACKS` at the top of `lib/music.ts`; the player prefers that list
+over the synthesised set whenever it is not empty, with the same random pick
+and the same loop.
+
+Browsers will not start audio until the page itself has been interacted with,
+and a click on the home page does not carry across the navigation, so the first
+tap or key press inside the round is what actually opens it. Scheduling runs
+1.4 s ahead of the playhead because browsers clamp timers to once a second in a
+background tab, and a shorter lookahead leaves audible holes the moment a
+player switches away to look something up.
 
 ---
 

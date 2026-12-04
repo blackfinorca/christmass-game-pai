@@ -8,6 +8,8 @@
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+/** Music sits on its own bus, well under the effects, and fades rather than cuts. */
+let musicBus: GainNode | null = null;
 let enabled = false;
 
 function ensure(): AudioContext | null {
@@ -19,6 +21,9 @@ function ensure(): AudioContext | null {
     master = ctx.createGain();
     master.gain.value = 0.3;
     master.connect(ctx.destination);
+    musicBus = ctx.createGain();
+    musicBus.gain.value = 0;
+    musicBus.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
@@ -27,6 +32,24 @@ function ensure(): AudioContext | null {
 export function setSoundEnabled(on: boolean) {
   enabled = on;
   if (on) ensure();
+}
+
+/**
+ * The context and the music bus, created on demand.
+ *
+ * The music scheduler needs the same context the effects use: a second
+ * AudioContext would be a second hardware stream, and on Safari a second one is
+ * simply refused. Returns null before hydration or where WebAudio is absent.
+ */
+export function musicOutput(): { ctx: AudioContext; bus: GainNode } | null {
+  const c = ensure();
+  if (!c || !musicBus) return null;
+  return { ctx: c, bus: musicBus };
+}
+
+/** Nudges a suspended context, for the autoplay-policy unlock. */
+export function resumeAudio() {
+  if (ctx && ctx.state === 'suspended') void ctx.resume();
 }
 
 export function isSoundEnabled() {
